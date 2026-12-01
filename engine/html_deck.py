@@ -12,12 +12,20 @@ from html import escape
 from pathlib import Path
 
 from engine.deck_spec import (
+    ArchitectureSlide,
+    BentoSlide,
     BulletsSlide,
     Chart,
     ChartSlide,
     ClosingSlide,
+    ComparisonSlide,
     CoverSlide,
     DeckSpec,
+    MetricsSlide,
+    ProcessSlide,
+    QuoteSlide,
+    ScreenshotSlide,
+    SectionSlide,
     TableSlide,
     TwoColumnSlide,
 )
@@ -28,7 +36,7 @@ PAKCO_ASSETS = (
 DEFAULT_THEME = "corporate-clean"
 SERIES_COLORS = ("var(--accent)", "var(--accent-2)", "var(--accent-3)", "var(--text-3)")
 
-# Layout additions for the engine's six layouts; colours come from the pakco theme variables.
+# Layout additions for the engine layouts; colours come from the pakco theme variables.
 ENGINE_CSS = """
 :root{--font-sans:'Inter','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif;
   --font-display:var(--font-sans)}
@@ -57,6 +65,27 @@ ENGINE_CSS = """
 .pd-steps li{counter-increment:pd;display:flex;align-items:center;gap:28px;font-size:36px;margin:0 0 36px}
 .pd-steps li::before{content:counter(pd);flex:0 0 56px;height:56px;border-radius:50%;background:var(--accent);
   color:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:26px}
+/* Phase 2: content stays editable as HTML and independent of external assets. */
+.pd-semantic-grid{display:grid;gap:22px;flex:1;align-content:center;min-height:0}
+.pd-semantic-grid .card{padding:24px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+.pd-semantic-grid .card h4{font-size:28px;line-height:1.2;margin:0 0 12px}
+.pd-semantic-grid .card p{font-size:24px;line-height:1.4;margin:0}
+.pd-semantic-grid .pd-featured{border-left:6px solid var(--accent)}
+.pd-metric{font-weight:700;font-size:52px;line-height:1.1;margin:0 0 22px;color:var(--accent);overflow-wrap:anywhere}
+.pd-semantic-grid .pd-step-number{font-size:22px;color:var(--accent);font-weight:700;margin-bottom:10px}
+.pd-architecture{display:flex;flex:1;min-height:0;gap:24px;align-items:center}
+.pd-architecture .pd-groups{flex:1;min-width:0;display:grid;gap:12px}
+.pd-architecture .pd-group{padding:14px 18px;font-size:23px;line-height:1.35}
+.pd-architecture .pd-relations{flex:1.1;min-width:0;font-size:22px;line-height:1.3;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pd-relations div{padding:9px 12px;overflow-wrap:anywhere;background:var(--surface-2);border-radius:var(--radius-sm)}
+.pd-screenshot{display:grid;grid-template-columns:1.35fr 1fr;gap:32px;align-items:center;flex:1;min-height:0}
+.pd-screenshot img{width:100%;max-height:520px;object-fit:contain;min-width:0}
+.pd-screenshot .pd-list{font-size:28px;line-height:1.4}
+.pd-section,.pd-quote{justify-content:center!important}
+.pd-section .pd-section-number{font-size:92px;font-weight:700;color:var(--accent);margin:0 0 25px}
+.pd-section .h1{font-size:68px;line-height:1.15}
+.pd-quote blockquote{font-size:54px;line-height:1.3;margin:30px 0;padding-left:48px;border-left:7px solid var(--accent);font-weight:700}
+.pd-quote .pd-attribution{font-size:26px;color:var(--text-2);padding-left:55px}
 @page{size:1600px 900px;margin:0}
 @media print{#pd-tip{display:none}html,body{width:1600px}.deck{height:auto;overflow:visible}
   .slide{width:1600px;height:900px!important}.notes{display:none!important}}
@@ -248,7 +277,7 @@ def _list(items: list[str], cls: str = "pd-list") -> str:
     return f'<ul class="{cls}">' + "".join(f"<li>{escape(t)}</li>" for t in items) + "</ul>"
 
 
-def _slide_body(s: object) -> tuple[str, str]:
+def _slide_body(s: object, asset: dict | None = None) -> tuple[str, str]:
     if isinstance(s, CoverSlide):
         body = f'<h1 class="h1">{escape(s.title)}</h1>'
         if s.subtitle:
@@ -285,15 +314,48 @@ def _slide_body(s: object) -> tuple[str, str]:
     if isinstance(s, ClosingSlide):
         steps = "".join(f"<li><span>{escape(t)}</span></li>" for t in s.items)
         return "pd-closing", head + f'<ol class="pd-steps">{steps}</ol>'
+    if isinstance(s, MetricsSlide):
+        cards = "".join(f'<div class="card"><div class="pd-metric">{escape(m.value)} {escape(m.unit)}</div><p>{escape(m.label)}</p></div>' for m in s.metrics)
+        return "pd-metrics-slide", head + f'<div class="pd-semantic-grid" style="grid-template-columns:repeat({len(s.metrics)},minmax(0,1fr))">{cards}</div>'
+    if isinstance(s, BentoSlide):
+        cols = 2 if len(s.cards) <= 4 else 3
+        cards = "".join(f'<div class="card {"pd-featured" if c.featured else ""}"><h4>{escape(c.heading)}</h4><p>{escape(c.description)}</p></div>' for c in s.cards)
+        return "pd-bento-slide", head + f'<div class="pd-semantic-grid" style="grid-template-columns:repeat({cols},minmax(0,1fr))">{cards}</div>'
+    if isinstance(s, ProcessSlide):
+        cols = len(s.steps) if len(s.steps) <= 4 else 3
+        cards = "".join(f'<div class="card"><div class="pd-step-number">{i:02d}</div><h4>{escape(a.heading)}</h4><p>{escape(a.description)}</p></div>' for i, a in enumerate(s.steps, 1))
+        return "pd-process-slide", head + f'<div class="pd-semantic-grid" style="grid-template-columns:repeat({cols},minmax(0,1fr))">{cards}</div>'
+    if isinstance(s, ComparisonSlide):
+        cards = "".join(f'<div class="card"><h4>{escape(c.heading)}</h4>{_list(c.bullets)}</div>' for c in (s.before,s.after))
+        return "pd-comparison-slide", head + f'<div class="grid g2 pd-two">{cards}</div>'
+    if isinstance(s, ArchitectureSlide):
+        # HTML intentionally uses a compact semantic group/relationship view. It
+        # preserves every node, group and directed edge; no layout coordinates.
+        nodes = {n.id: n.label for n in s.nodes}
+        groups: dict[str, list[str]] = {}
+        for n in s.nodes:
+            group = n.group or ("Center / 中心" if n.id == s.center else "Connected / 相连节点")
+            groups.setdefault(group, []).append(n.label)
+        group_html = "".join(f'<div class="card pd-group"><strong>{escape(g)}</strong><br>{escape(" · ".join(labels))}</div>' for g, labels in groups.items())
+        edge_html = "".join(f'<div>{escape(nodes[e.source])} → {escape(nodes[e.target])}</div>' for e in s.edges)
+        return "pd-architecture-slide", head + f'<div class="pd-architecture"><div class="pd-groups">{group_html}</div><div class="pd-relations">{edge_html}</div></div>'
+    if isinstance(s, ScreenshotSlide):
+        if not asset:
+            return "pd-bullets", head + _list(s.bullets)
+        return "pd-screenshot-slide", head + f'<div class="pd-screenshot"><img src="data:{escape(asset["data"], quote=True)}" width="{asset["width"]}" height="{asset["height"]}" alt="{escape(s.title, quote=True)}">{_list(s.bullets)}</div>'
+    if isinstance(s, SectionSlide):
+        return "pd-section", f'<p class="pd-section-number">{escape(s.number)}</p><h1 class="h1">{escape(s.title)}</h1>'
+    if isinstance(s, QuoteSlide):
+        return "pd-quote", head + f'<blockquote>{escape(s.quote)}</blockquote><p class="pd-attribution">{escape(s.attribution)}</p>'
     raise ValueError(f"unsupported layout: {s!r}")
 
 
-def build_html(spec: DeckSpec, theme_key: str | None, out_path: Path) -> Path:
+def build_html(spec: DeckSpec, theme_key: str | None, out_path: Path, assets: dict | None = None) -> Path:
     theme = available_theme(theme_key)
     total = len(spec.slides)
     sections = []
     for i, s in enumerate(spec.slides, start=1):
-        cls, body = _slide_body(s)
+        cls, body = _slide_body(s, (assets or {}).get(str(i - 1)))
         footer = (
             ""
             if isinstance(s, CoverSlide)

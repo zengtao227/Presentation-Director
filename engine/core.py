@@ -25,7 +25,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from engine import html_deck, render_check
-from engine.deck_spec import DeckSpec, describe_errors
+from engine.deck_spec import DeckSpec, ScreenshotSlide, describe_errors
 
 ENGINE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = ENGINE_DIR.parent
@@ -205,12 +205,14 @@ class Engine:
             spec = DeckSpec.model_validate_json(self._apply_confirmed_palette(raw, brief))
         except ValidationError as err:
             raise EngineError("逐页内容格式不对：\n- " + "\n- ".join(describe_errors(err))) from err
+        # Resolve only explicitly confirmed local sources, before creating a version.
+        assets = self._screenshot_assets(spec, brief)
         existing = self._versions(task_dir)
         version = f"v{int(existing[-1][1:]) + 1 if existing else 1}"
         version_dir = task_dir / version
         version_dir.mkdir()
         outputs = self._build(
-            spec, version_dir, formats, self._html_theme(brief), self._confirmed_design(brief)
+            spec, version_dir, formats, self._html_theme(brief), self._confirmed_design(brief), assets
         )
         return {"task": task, "version": version, "slides": len(spec.slides), **outputs}
 
@@ -238,6 +240,48 @@ class Engine:
                 return item.design
         return None
 
+    def _screenshot_assets(self, spec: DeckSpec, brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """Decode local, confirmed images once; never pass a model path to either renderer."""
+        import base64
+        from io import BytesIO
+
+        from PIL import Image, ImageOps, UnidentifiedImageError
+
+        # The source list is the actual authorized local boundary. A web/official
+        # research option alone never authorizes arbitrary local files. Brand
+        # material restrictions are conservatively honored for screenshots too.
+        if self.pd.selection_value(brief.get("selections", {}), "logo_policy", "provided-only") in {"none", "cover-final-only"}:
+            return {}
+        sources = []
+        for raw in self.pd.source_paths_from_items(brief.get("sources", [])):
+            path = Path(raw).expanduser()
+            if path.is_absolute():
+                sources.append(path.resolve())
+        assets: dict[str, dict[str, Any]] = {}
+        for i, slide in enumerate(spec.slides):
+            if not isinstance(slide, ScreenshotSlide) or not slide.image_path:
+                continue
+            path = Path(slide.image_path).expanduser()
+            if not path.is_absolute():
+                raise EngineError(f"第 {i + 1} 页：截图必须是已确认资料范围内的本地绝对路径。")
+            path = path.resolve()
+            if not any(path == source or (source.is_dir() and path.is_relative_to(source)) for source in sources):
+                raise EngineError(f"第 {i + 1} 页：截图不在用户确认的资料范围内；请先补充来源并确认，或删除 image_path。")
+            # Missing, corrupt, or unsupported authorized images fall back to text.
+            try:
+                with Image.open(path) as image:
+                    if image.format not in {"PNG", "JPEG", "WEBP", "GIF", "BMP", "TIFF"}:
+                        continue
+                    image = ImageOps.exif_transpose(image).convert("RGBA")
+                    image.thumbnail((2400, 2400))
+                    buf = BytesIO()
+                    image.save(buf, format="PNG")
+                    assets[str(i)] = {"width": image.width, "height": image.height,
+                                      "data": "image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")}
+            except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+                continue
+        return assets
+
     def _build(
         self,
         spec: DeckSpec,
@@ -245,20 +289,25 @@ class Engine:
         formats: tuple[str, ...] = ("pptx",),
         theme: str | None = None,
         design: dict[str, Any] | None = None,
+        assets: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, str]:
         spec_path = out_dir / "deck-spec.json"
         spec_path.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
         outputs: dict[str, str] = {}
         if "html" in formats:
-            outputs["html"] = str(html_deck.build_html(spec, theme, out_dir / "final.html"))
+            outputs["html"] = str(html_deck.build_html(spec, theme, out_dir / "final.html", assets))
         if "pptx" not in formats:
             return outputs
         pptx = out_dir / "final.pptx"
         command = [self.node, str(GENERATOR), str(spec_path), str(pptx)]
-        if design is not None:
+        if design is not None or assets:
             contract_path = out_dir / "visual-contract.json"
-            contract_path.write_text(json.dumps(design, ensure_ascii=False, indent=2), encoding="utf-8")
+            contract_path.write_text(json.dumps(design or {}, ensure_ascii=False, indent=2), encoding="utf-8")
             command.append(str(contract_path))
+        if assets:
+            assets_path = out_dir / "resolved-assets.json"
+            assets_path.write_text(json.dumps(assets), encoding="utf-8")
+            command.append(str(assets_path))
         result = subprocess.run(
             command,
             capture_output=True,

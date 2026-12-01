@@ -1,0 +1,203 @@
+{
+  "spec_version": "1",
+  "title": "Necto｜让 AI 走进真实工作",
+  "language": "zh-CN",
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "Necto｜让 AI 走进真实工作",
+      "subtitle": "从网页对话到受控执行",
+      "footnote": "工程技术介绍"
+    },
+    {
+      "layout": "comparison",
+      "title": "从回答问题，到完成任务",
+      "before": {
+        "heading": "仅有对话",
+        "bullets": [
+          "AI 给出建议",
+          "用户手动传递上下文",
+          "用户自己执行并核对"
+        ]
+      },
+      "after": {
+        "heading": "接入 Necto",
+        "bullets": [
+          "读取授权页面和项目",
+          "调用已有工具执行任务",
+          "检查结果并交付"
+        ]
+      }
+    },
+    {
+      "layout": "architecture",
+      "title": "核心架构：浏览器与本机协同",
+      "arrangement": "layered",
+      "nodes": [
+        {
+          "id": "panel",
+          "label": "Side Panel",
+          "group": "用户交互"
+        },
+        {
+          "id": "provider",
+          "label": "AI Provider",
+          "group": "AI 与工具"
+        },
+        {
+          "id": "browser",
+          "label": "Browser MCP",
+          "group": "AI 与工具"
+        },
+        {
+          "id": "native",
+          "label": "Native Messaging",
+          "group": "本机执行"
+        },
+        {
+          "id": "runtime",
+          "label": "Companion",
+          "group": "本机执行"
+        }
+      ],
+      "edges": [
+        {
+          "source": "panel",
+          "target": "provider"
+        },
+        {
+          "source": "provider",
+          "target": "browser"
+        },
+        {
+          "source": "provider",
+          "target": "native"
+        },
+        {
+          "source": "native",
+          "target": "runtime"
+        }
+      ]
+    },
+    {
+      "layout": "bento",
+      "title": "一个工作入口，三类核心能力",
+      "cards": [
+        {
+          "heading": "项目开发",
+          "description": "读代码、修改功能、运行测试，并核对实际结果。",
+          "icon": "code",
+          "featured": true
+        },
+        {
+          "heading": "网页能力",
+          "description": "读取授权页面、比较资料、辅助填表。",
+          "icon": "browser"
+        },
+        {
+          "heading": "电脑工具",
+          "description": "调用本机已安装工具，处理授权文件。",
+          "icon": "workflow"
+        }
+      ]
+    },
+    {
+      "layout": "process",
+      "title": "让执行过程可核对",
+      "steps": [
+        {
+          "heading": "读取",
+          "description": "获取授权范围内的资料和页面。"
+        },
+        {
+          "heading": "执行",
+          "description": "调用现有工具完成明确任务。"
+        },
+        {
+          "heading": "检查",
+          "description": "核对实际结果和验收条件。"
+        },
+        {
+          "heading": "交付",
+          "description": "提供可继续使用的成果。"
+        }
+      ]
+    },
+    {
+      "layout": "architecture",
+      "title": "以用户选择为中心连接 AI 服务",
+      "arrangement": "radial",
+      "center": "necto",
+      "nodes": [
+        {
+          "id": "necto",
+          "label": "Necto"
+        },
+        {
+          "id": "web",
+          "label": "网页 AI"
+        },
+        {
+          "id": "api",
+          "label": "Universal API"
+        },
+        {
+          "id": "local",
+          "label": "Ollama"
+        },
+        {
+          "id": "mcp",
+          "label": "ChatGPT MCP"
+        }
+      ],
+      "edges": [
+        {
+          "source": "necto",
+          "target": "web"
+        },
+        {
+          "source": "necto",
+          "target": "api"
+        },
+        {
+          "source": "necto",
+          "target": "local"
+        },
+        {
+          "source": "necto",
+          "target": "mcp"
+        }
+      ]
+    },
+    {
+      "layout": "section",
+      "number": "02",
+      "title": "从个人工具到实际应用"
+    },
+    {
+      "layout": "screenshot",
+      "title": "在授权页面中使用 AI",
+      "bullets": [
+        "在 Side Panel 提出任务。",
+        "选择 AI 服务与目标页面。",
+        "按授权范围执行并核对结果。"
+      ],
+      "notes": "无已确认截图；该样例应自动降级为要点页。"
+    },
+    {
+      "layout": "quote",
+      "title": "核心主张",
+      "quote": "让 AI 不止于回答，更能完成可核对的任务。",
+      "attribution": "本演示对 Necto 产品定位的概括（非原文引述）"
+    },
+    {
+      "layout": "closing",
+      "title": "从一个明确的小任务开始",
+      "items": [
+        "选定 AI 服务和授权资料",
+        "明确需要完成的任务与验收条件",
+        "读取、执行、检查、交付"
+      ]
+    }
+  ]
+}

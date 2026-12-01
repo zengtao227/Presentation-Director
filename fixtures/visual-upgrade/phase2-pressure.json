@@ -1,0 +1,303 @@
+{
+  "spec_version": "1",
+  "title": "Phase 2 排版压力样例",
+  "language": "zh-CN",
+  "slides": [
+    {
+      "layout": "metrics",
+      "title": "示例数据：四组指标（非实际业务数据）",
+      "metrics": [
+        {
+          "value": "99.99",
+          "unit": "%",
+          "label": "Synthetic availability / 示例可用率"
+        },
+        {
+          "value": "12,345",
+          "unit": "",
+          "label": "示例处理记录总量"
+        },
+        {
+          "value": "48",
+          "unit": "h",
+          "label": "示例周期"
+        },
+        {
+          "value": "2.5",
+          "unit": "倍",
+          "label": "示例对比变化"
+        }
+      ]
+    },
+    {
+      "layout": "bento",
+      "title": "六张功能卡片和重点提示",
+      "cards": [
+        {
+          "heading": "功能 1 · browser",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "browser",
+          "featured": true
+        },
+        {
+          "heading": "功能 2 · code",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "code",
+          "featured": false
+        },
+        {
+          "heading": "功能 3 · shield",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "shield",
+          "featured": false
+        },
+        {
+          "heading": "功能 4 · layers",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "layers",
+          "featured": false
+        },
+        {
+          "heading": "功能 5 · workflow",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "workflow",
+          "featured": false
+        },
+        {
+          "heading": "功能 6 · file",
+          "description": "处理授权资料并核对真实执行结果。 Verify the result.",
+          "icon": "file",
+          "featured": false
+        }
+      ]
+    },
+    {
+      "layout": "process",
+      "title": "六个步骤：完整任务流程",
+      "steps": [
+        {
+          "heading": "需求",
+          "description": "Understand scope"
+        },
+        {
+          "heading": "授权",
+          "description": "确认授权资料和权限"
+        },
+        {
+          "heading": "规划",
+          "description": "Select the appropriate approach"
+        },
+        {
+          "heading": "执行",
+          "description": "运行已确认的工具"
+        },
+        {
+          "heading": "验证",
+          "description": "Check actual output"
+        },
+        {
+          "heading": "交付",
+          "description": "提供可编辑交付文件"
+        }
+      ]
+    },
+    {
+      "layout": "comparison",
+      "title": "Before / After 对比",
+      "before": {
+        "heading": "Before",
+        "bullets": [
+          "人工整理数据",
+          "手动核对输出",
+          "重复操作",
+          "重复沟通"
+        ]
+      },
+      "after": {
+        "heading": "After",
+        "bullets": [
+          "保留用户确认",
+          "明确执行范围",
+          "检查输出一致性",
+          "提供审查证据"
+        ]
+      }
+    },
+    {
+      "layout": "architecture",
+      "title": "分层图：八节点与跨层关系",
+      "arrangement": "layered",
+      "nodes": [
+        {
+          "id": "n0",
+          "label": "模块 0",
+          "group": "Layer 1"
+        },
+        {
+          "id": "n1",
+          "label": "模块 1",
+          "group": "Layer 1"
+        },
+        {
+          "id": "n2",
+          "label": "模块 2",
+          "group": "Layer 1"
+        },
+        {
+          "id": "n3",
+          "label": "模块 3",
+          "group": "Layer 2"
+        },
+        {
+          "id": "n4",
+          "label": "模块 4",
+          "group": "Layer 2"
+        },
+        {
+          "id": "n5",
+          "label": "模块 5",
+          "group": "Layer 2"
+        },
+        {
+          "id": "n6",
+          "label": "模块 6",
+          "group": "Layer 3"
+        },
+        {
+          "id": "n7",
+          "label": "模块 7",
+          "group": "Layer 3"
+        }
+      ],
+      "edges": [
+        {
+          "source": "n0",
+          "target": "n3"
+        },
+        {
+          "source": "n1",
+          "target": "n4"
+        },
+        {
+          "source": "n2",
+          "target": "n5"
+        },
+        {
+          "source": "n3",
+          "target": "n6"
+        },
+        {
+          "source": "n4",
+          "target": "n6"
+        },
+        {
+          "source": "n5",
+          "target": "n7"
+        },
+        {
+          "source": "n6",
+          "target": "n7"
+        },
+        {
+          "source": "n0",
+          "target": "n1"
+        },
+        {
+          "source": "n1",
+          "target": "n2"
+        },
+        {
+          "source": "n3",
+          "target": "n4"
+        },
+        {
+          "source": "n4",
+          "target": "n5"
+        }
+      ]
+    },
+    {
+      "layout": "architecture",
+      "title": "中心辐射：七个节点",
+      "arrangement": "radial",
+      "center": "hub",
+      "nodes": [
+        {
+          "id": "hub",
+          "label": "Hub / 核心"
+        },
+        {
+          "id": "n0",
+          "label": "服务 1"
+        },
+        {
+          "id": "n1",
+          "label": "服务 2"
+        },
+        {
+          "id": "n2",
+          "label": "服务 3"
+        },
+        {
+          "id": "n3",
+          "label": "服务 4"
+        },
+        {
+          "id": "n4",
+          "label": "服务 5"
+        },
+        {
+          "id": "n5",
+          "label": "服务 6"
+        }
+      ],
+      "edges": [
+        {
+          "source": "hub",
+          "target": "n0"
+        },
+        {
+          "source": "hub",
+          "target": "n1"
+        },
+        {
+          "source": "hub",
+          "target": "n2"
+        },
+        {
+          "source": "hub",
+          "target": "n3"
+        },
+        {
+          "source": "hub",
+          "target": "n4"
+        },
+        {
+          "source": "hub",
+          "target": "n5"
+        }
+      ]
+    },
+    {
+      "layout": "screenshot",
+      "title": "图文说明：测试图片",
+      "bullets": [
+        "合成图片不是实际产品界面。",
+        "宽高比由 Pillow 计算。",
+        "图片仅来自确认资料。",
+        "文字与图像均保持完整。"
+      ]
+    },
+    {
+      "layout": "section",
+      "number": "03",
+      "title": "跨平台输出与可编辑性"
+    },
+    {
+      "layout": "quote",
+      "title": "Quote / 主张",
+      "quote": "Reliable execution requires clear authorization, verifiable outputs and useful presentation.",
+      "attribution": "Synthetic test statement / 合成测试文案"
+    }
+  ]
+}

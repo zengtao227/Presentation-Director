@@ -28,6 +28,15 @@ description: 把用户提供的资料（周报、方案、文章、表格等）�
   - `chart` 柱状图 `bar`、折线图 `line`、饼图 `pie`（只能一组数据）；数据必须来自资料，不要编造
   - `table` 表格，最多 6 列 8 行
   - `closing` 结尾：结论、下一步或需要拍板的事项
+  - `metrics`：2–4 组 `metrics`（value、unit、label），只用资料中真实数字
+  - `bento`：3–6 张 `cards`（heading、description、可选 icon；最多一个 featured）；icon 仅 browser/code/shield/layers/workflow/file
+  - `process`：3–6 个 `steps`（heading、description）
+  - `comparison`：before、after（heading、各 1–4 条 bullets）
+  - `architecture`：arrangement 为 layered/radial，nodes（id、label、group），edges（source、target），radial 指定 center；2–8 节点、最多 12 条连线，最多 3 层/层内 4 节点，radial 最多 7 节点且连线连接中心；不得填坐标
+  - `screenshot`：2–4 条 bullets，image_path 只能是用户在确认页提供/确认的本地文件或目录范围内的图片绝对路径；缺图省略 image_path，自动退回要点页；不得自行读取其他路径或联网下载
+  - `section`：number、title
+  - `quote`：quote、attribution、title（原文引言须有来源，自拟主张须明确标注）
+- PPTX、HTML 和两者同时输出均支持以上版式。HTML 架构图用语义分组和关系表简化表达。
 - 讲稿写在每页的 `notes`。
 - 不要写 `theme`；引擎以用户最终确认的视觉方向为准。
 - 按受众选择证据：普通用户重实际用途；管理层重价值、风险和成本；投资者重市场与商业模式；工程评审重机制和可靠性；学生、老师和研究者重原理和应用。内部测试统计仅用于适合的工程或验收场景，不作为一般产品价值的主要卖点。

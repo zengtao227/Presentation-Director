@@ -1,5 +1,218 @@
 {
   "$defs": {
+    "ArchitectureEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,23}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,23}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "ArchitectureEdge",
+      "type": "object"
+    },
+    "ArchitectureNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,23}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 28,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "maxLength": 28,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "ArchitectureNode",
+      "type": "object"
+    },
+    "ArchitectureSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "architecture",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "arrangement": {
+          "enum": [
+            "layered",
+            "radial"
+          ],
+          "title": "Arrangement",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/ArchitectureNode"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/ArchitectureEdge"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Edges",
+          "type": "array"
+        },
+        "center": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,23}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Center"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "arrangement",
+        "nodes",
+        "edges"
+      ],
+      "title": "ArchitectureSlide",
+      "type": "object"
+    },
+    "BentoCard": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "maxLength": 28,
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "enum": [
+                "browser",
+                "code",
+                "shield",
+                "layers",
+                "workflow",
+                "file"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "featured": {
+          "default": false,
+          "title": "Featured",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "heading",
+        "description"
+      ],
+      "title": "BentoCard",
+      "type": "object"
+    },
+    "BentoSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "bento",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "cards": {
+          "items": {
+            "$ref": "#/$defs/BentoCard"
+          },
+          "maxItems": 6,
+          "minItems": 3,
+          "title": "Cards",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "cards"
+      ],
+      "title": "BentoSlide",
+      "type": "object"
+    },
     "BulletsSlide": {
       "additionalProperties": false,
       "properties": {
@@ -193,6 +406,70 @@
       "title": "Column",
       "type": "object"
     },
+    "ComparisonColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "maxLength": 28,
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "bullets": {
+          "items": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Bullets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading",
+        "bullets"
+      ],
+      "title": "ComparisonColumn",
+      "type": "object"
+    },
+    "ComparisonSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "comparison",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/ComparisonColumn"
+        },
+        "after": {
+          "$ref": "#/$defs/ComparisonColumn"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "before",
+        "after"
+      ],
+      "title": "ComparisonSlide",
+      "type": "object"
+    },
     "CoverSlide": {
       "additionalProperties": false,
       "properties": {
@@ -233,6 +510,242 @@
       "title": "CoverSlide",
       "type": "object"
     },
+    "Metric": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "maxLength": 12,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "maxLength": 8,
+          "title": "Unit",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "MetricsSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "metrics",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/Metric"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "metrics"
+      ],
+      "title": "MetricsSlide",
+      "type": "object"
+    },
+    "ProcessSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "process",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "maxItems": 6,
+          "minItems": 3,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "steps"
+      ],
+      "title": "ProcessSlide",
+      "type": "object"
+    },
+    "QuoteSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "quote",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "quote": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "attribution": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Attribution",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "quote",
+        "attribution"
+      ],
+      "title": "QuoteSlide",
+      "type": "object"
+    },
+    "ScreenshotSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "screenshot",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "image_path": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Path"
+        },
+        "bullets": {
+          "items": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Bullets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "bullets"
+      ],
+      "title": "ScreenshotSlide",
+      "type": "object"
+    },
+    "SectionSlide": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "layout": {
+          "const": "section",
+          "title": "Layout",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "number": {
+          "maxLength": 8,
+          "minLength": 1,
+          "title": "Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layout",
+        "title",
+        "number"
+      ],
+      "title": "SectionSlide",
+      "type": "object"
+    },
     "Series": {
       "additionalProperties": false,
       "properties": {
@@ -257,6 +770,29 @@
         "values"
       ],
       "title": "Series",
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "maxLength": 28,
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "heading",
+        "description"
+      ],
+      "title": "Step",
       "type": "object"
     },
     "Table": {
@@ -440,10 +976,18 @@
       "items": {
         "discriminator": {
           "mapping": {
+            "architecture": "#/$defs/ArchitectureSlide",
+            "bento": "#/$defs/BentoSlide",
             "bullets": "#/$defs/BulletsSlide",
             "chart": "#/$defs/ChartSlide",
             "closing": "#/$defs/ClosingSlide",
+            "comparison": "#/$defs/ComparisonSlide",
             "cover": "#/$defs/CoverSlide",
+            "metrics": "#/$defs/MetricsSlide",
+            "process": "#/$defs/ProcessSlide",
+            "quote": "#/$defs/QuoteSlide",
+            "screenshot": "#/$defs/ScreenshotSlide",
+            "section": "#/$defs/SectionSlide",
             "table": "#/$defs/TableSlide",
             "two_column": "#/$defs/TwoColumnSlide"
           },
@@ -467,6 +1011,30 @@
           },
           {
             "$ref": "#/$defs/ClosingSlide"
+          },
+          {
+            "$ref": "#/$defs/MetricsSlide"
+          },
+          {
+            "$ref": "#/$defs/BentoSlide"
+          },
+          {
+            "$ref": "#/$defs/ProcessSlide"
+          },
+          {
+            "$ref": "#/$defs/ComparisonSlide"
+          },
+          {
+            "$ref": "#/$defs/ArchitectureSlide"
+          },
+          {
+            "$ref": "#/$defs/ScreenshotSlide"
+          },
+          {
+            "$ref": "#/$defs/SectionSlide"
+          },
+          {
+            "$ref": "#/$defs/QuoteSlide"
           }
         ]
       },

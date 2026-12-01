@@ -124,8 +124,150 @@ class ClosingSlide(SlideBase):
     items: Annotated[list[Text], Field(min_length=1, max_length=5)]
 
 
+Short = Annotated[str, Field(min_length=1, max_length=28)]
+Description = Annotated[str, Field(min_length=1, max_length=60)]
+NodeId = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,23}$")]
+
+
+class Metric(Strict):
+    value: Annotated[str, Field(min_length=1, max_length=12)]
+    unit: Annotated[str, Field(max_length=8)] = ""
+    label: Description
+
+
+class MetricsSlide(SlideBase):
+    layout: Literal["metrics"]
+    title: Title
+    metrics: Annotated[list[Metric], Field(min_length=2, max_length=4)]
+
+
+class BentoCard(Strict):
+    heading: Short
+    description: Description
+    icon: Literal["browser", "code", "shield", "layers", "workflow", "file"] | None = None
+    featured: bool = False
+
+
+class BentoSlide(SlideBase):
+    layout: Literal["bento"]
+    title: Title
+    cards: Annotated[list[BentoCard], Field(min_length=3, max_length=6)]
+
+    @model_validator(mode="after")
+    def one_featured(self) -> BentoSlide:
+        if sum(c.featured for c in self.cards) > 1:
+            raise ValueError("Bento 最多一张重点卡片")
+        return self
+
+
+class Step(Strict):
+    heading: Short
+    description: Description
+
+
+class ProcessSlide(SlideBase):
+    layout: Literal["process"]
+    title: Title
+    steps: Annotated[list[Step], Field(min_length=3, max_length=6)]
+
+
+class ComparisonColumn(Strict):
+    heading: Short
+    bullets: Annotated[list[Description], Field(min_length=1, max_length=4)]
+
+
+class ComparisonSlide(SlideBase):
+    layout: Literal["comparison"]
+    title: Title
+    before: ComparisonColumn
+    after: ComparisonColumn
+
+
+class ArchitectureNode(Strict):
+    id: NodeId
+    label: Short
+    group: Short | None = None
+
+
+class ArchitectureEdge(Strict):
+    source: NodeId
+    target: NodeId
+
+
+class ArchitectureSlide(SlideBase):
+    layout: Literal["architecture"]
+    title: Title
+    arrangement: Literal["layered", "radial"]
+    nodes: Annotated[list[ArchitectureNode], Field(min_length=2, max_length=8)]
+    edges: Annotated[list[ArchitectureEdge], Field(min_length=1, max_length=12)]
+    center: NodeId | None = None
+
+    @model_validator(mode="after")
+    def valid_graph(self) -> ArchitectureSlide:
+        ids = {n.id for n in self.nodes}
+        if len(ids) != len(self.nodes):
+            raise ValueError("架构图节点 ID 不能重复")
+        pairs = {(e.source, e.target) for e in self.edges}
+        if len(pairs) != len(self.edges):
+            raise ValueError("架构图连线不能重复")
+        for e in self.edges:
+            if e.source not in ids or e.target not in ids or e.source == e.target:
+                raise ValueError("架构图连线必须引用两个不同的已有节点")
+        if self.arrangement == "radial":
+            if self.center not in ids or len(self.nodes) > 7:
+                raise ValueError("中心辐射图必须指定已有中心节点，最多 7 个节点")
+            if any(self.center not in pair for pair in pairs):
+                raise ValueError("中心辐射图的连线必须连接中心节点")
+        else:
+            if self.center is not None:
+                raise ValueError("分层架构图不接受 center")
+            if any(n.group is None for n in self.nodes):
+                raise ValueError("分层架构图每个节点必须指定 group")
+            # Match the renderer: layers follow first appearance, nodes keep input order.
+            groups = list(dict.fromkeys(n.group for n in self.nodes))
+            if len(groups) > 3 or any(sum(n.group == g for n in self.nodes) > 4 for g in groups):
+                raise ValueError("分层架构图最多 3 层，每层最多 4 个节点")
+            positions = {
+                node.id: (layer, column)
+                for layer, group in enumerate(groups)
+                for column, node in enumerate(n for n in self.nodes if n.group == group)
+            }
+            for edge in self.edges:
+                a, x = positions[edge.source]
+                b, y = positions[edge.target]
+                if abs(a - b) == 1 or (a == b and abs(x - y) == 1):
+                    continue
+                raise ValueError(
+                    f"分层架构图连线 {edge.source}→{edge.target} 仅允许相邻层或同层相邻节点；"
+                    "请改用 radial 或拆成两页"
+                )
+        return self
+
+
+class ScreenshotSlide(SlideBase):
+    layout: Literal["screenshot"]
+    title: Title
+    image_path: Annotated[str, Field(min_length=1, max_length=2048)] | None = None
+    bullets: Annotated[list[Description], Field(min_length=2, max_length=4)]
+
+
+class SectionSlide(SlideBase):
+    layout: Literal["section"]
+    title: Title
+    number: Annotated[str, Field(min_length=1, max_length=8)]
+
+
+class QuoteSlide(SlideBase):
+    layout: Literal["quote"]
+    title: Title
+    quote: Annotated[str, Field(min_length=1, max_length=100)]
+    attribution: Description
+
+
 Slide = Annotated[
-    CoverSlide | BulletsSlide | TwoColumnSlide | ChartSlide | TableSlide | ClosingSlide,
+    CoverSlide | BulletsSlide | TwoColumnSlide | ChartSlide | TableSlide | ClosingSlide
+    | MetricsSlide | BentoSlide | ProcessSlide | ComparisonSlide | ArchitectureSlide
+    | ScreenshotSlide | SectionSlide | QuoteSlide,
     Field(discriminator="layout"),
 ]
 

@@ -1,6 +1,12 @@
 # Handoff
 
-## 2026-12-01 — 视觉升级 Phase 1 已验收（当前续做入口）
+## 2026-12-02 — 视觉升级 Phase 2 已验收（当前续做入口）
+
+- 8 种语义版式（metrics、bento、process、comparison、architecture、screenshot、section、quote）已完成，PPTX、HTML、两者都要三种输出均支持；截图只读已确认资料范围内的本地图片，由 Pillow 计算尺寸，缺图退回文字版；架构图用原生形状和绑定连接线，分层图只允许相邻层或同层相邻连线，连接点固定上下或左右。
+- Claude 三轮审查后 APPROVE；owner 确认四种风格总览图、节点拖动效果和 HTML 架构图的简化形式。全量测试 197/197。验收记录见 `.agent/evals/visual-upgrade.md`，回归样例在 `fixtures/visual-upgrade/`。
+- 下一步 Phase 3（质量门禁）：E7 加上 eval 里记录的 Phase 3 待办。owner 要求不要过度设计：只补有实测触发的检查，不新建模块、不另做评分系统。
+
+## 2026-12-01 — 视觉升级 Phase 1 已验收
 
 - Claude 第二轮独立审查 APPROVE，首轮重要问题已修复；owner 查看商务简报和高端品牌两张 PowerPoint 总览图后确认满意。Phase 1 到此冻结，下一阶段为 8 种语义版式。
 - 6 个确认页视觉方向实际驱动 PPTX 设计参数；用户确认配色优先；中西文字体分开且东亚字体固定 Microsoft YaHei；改进原 6 种版式及内容适配、双栏卡片紧凑构图；真实 PDF 文字完整性及区域检查。未更改 deck-spec schema 和确认/导出守卫。WPS COM 兼容入口及位数识别经 HP 实机验证后修正。
