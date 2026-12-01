@@ -13,7 +13,7 @@
 | E4 | 8 种新版式只接受有数量上限的语义输入，PPTX/HTML/both 都能生成；截图仅用确认素材，Pillow 定尺寸，缺图降级；架构图原生形状及绑定连接线可编辑 | schema 正负例、三种输出、授权/缺图测试、PowerPoint 实际拖动节点确认连线跟随 | PASS（Phase 2：schema 正负例、三种输出、截图授权测试；两种架构布局的节点移动由 Claude 实测，owner 确认） |
 | E5 | 中英文、长短内容的压力样例没有溢出或越界（检测依据是渲染后 PDF 中文字的实际位置） | 压力样例 + 渲染检查 | PASS（三种目标渲染器） |
 | E6 | PowerPoint、WPS、LibreOffice 三种渲染都显示正常 | Mac 上用 PowerPoint；HP Windows 上用 WPS/LibreOffice | PASS（9 份同字节输入，240 页自动检查；人工抽查见下） |
-| E7 | 必须修复项会阻止导出；设计警告以结构化形式返回且不阻止导出 | 单元测试 | 待做 |
+| E7 | 既有必须修复项仍阻止导出；连续至少 3 页同版式以结构化警告返回且不阻止导出 | 单元测试 | Phase 3 最终修订及测试通过，待 Claude 复审 |
 | E8 | Necto 侧边栏用同一句请求、相同确认设置，通过自然语言跑完全流程 | 实测记录 + owner 审阅 v1 与新版的对比 | 待做 |
 
 ## Phase 1 验收记录（2026-12-01）
@@ -60,6 +60,23 @@
 - resolved-assets.json 重复保存 base64 图片导致版本体积增大。
 - 无截图降级为要点页时的留白。
 - HTML 整体偏空；保留 owner 已认可的架构关系简化形式。
+
+## Phase 3 质量门禁（基线 c77dcb7，待 Claude 审查）
+
+- Owner 限定五项：报告增加 warnings；连续至少 3 页同版式及复用 orphanedCjk 的孤行估算；分层节点间距；反向重复边拒绝；素材临时文件清理。未新增模块或依赖；不实现其余警告、遮挡/图表检测、评分、节点重名或跨行流程箭头。
+- `check-report.json` 的 warnings 使用 page、issue、suggestion；连续版式按连续段记录起始页及范围，PPTX 原生内容文本框的孤行估算由生成器复用现有算法、按最终字号和宽度产生 `generation-warnings.json`（只含警告，无图片数据）。HTML-only 和旧版没有 PPTX 估算时仍支持连续版式警告。缺失或损坏的可选诊断文件不影响硬检查；既有 passed 判定、issues、export guard 保持不变。宿主 Skill 明确警告不阻断交付。
+- 分层图 gap 唯一参数由 0.26 调为 0.45 英寸；两种架构图拒绝反向重复边，提示合并成一条。Phase 2 全部 44 条有向连接回归保留，反向边分开生成，并核查同层实际间距。resolved-assets.json 仅在临时目录存在，正常返回或异常均清理；输出 PPTX/HTML 内嵌图片保留。
+- 全量 pytest 203/203（66.83 秒，较基线新增 6 项；专项 7/7 包含既有几何回归）。Mac PowerPoint 重生成 Necto 商务 10 页及压力商务 9 页，现有硬检查零问题。逐页 XML 仅第 3 / 5 页（分层图）变化，同层 7 条连接的间距均为 0.45 英寸。人工查看受影响的 7 页对比图，节点间空间改善；不重跑 HP 或其他风格。
+- **已知估算限制**：实际 PowerPoint 的 Necto 第 9 页引言末行仍为“务。”，原 orphanedCjk 未报；压力第 1 页“示例处理记录总量”被估算提示，但实际图中看似单行。合成孤行回归能触发警告并验证不阻断导出，不能据此宣称现有算法覆盖真实样例的所有孤行。本轮按 owner 要求不改变测量规则、不自动重排文字；请 Claude 核实该限制是否可接受。
+- 证据 `outputs/phase3-validation/`：pytest.log、reports.json、affected-pages-before-after.png、necto-business/ 与 pressure-business/ 的 final.pptx、check-report.json、generation-warnings.json、逐页 PNG。无 resolved-assets.json 副本。git diff --check 通过，旧 necto-v1、schema JSON、render_check.py、HTML 生成器未改变。未提交、推送、部署；待独立审查。
+
+### Phase 3 独立审查后的删除修订（待最终 APPROVE）
+
+- Claude 独立复跑 203 项通过，确认其他四项以及连续版式警告通过；唯一 REQUEST CHANGES 是孤行警告在真实样例中漏报与误报。Owner 确认删除而非修补，不引入 PDF 分行或其他测量系统。
+- 已撤回新增 `slideDiagnostics`、`addText` 包装、`generation-warnings.json` 写入和读取及相应测试断言。`generate.mjs` 与基线 `c77dcb7` 相比仅剩分层图 gap 0.26→0.45 英寸；Phase 1 已有 `orphanedCjk` 排版自适应逻辑保留。连续版式警告、硬检查/导出守卫、反向边拒绝、临时图片清理不变。
+- 最终全量 pytest 203/203（66.94 秒），相关专项 4/4；Necto 和压力样例重新以实际 Mac PowerPoint 渲染，10+9 页硬检查零问题。全部 19 页 slide XML 与删除前 Phase 3 结果逐字节一致；两个新版本 `warnings` 均为空，无 generation-warnings.json 或 resolved-assets.json，压力样例图片仍嵌入。HP 按审查范围未重跑。
+- **已知限制（人工视觉审阅）**：Necto 第 9 页引言的末行“务。”仍存在。孤行由 owner 查看总览图时人工确认，不提供不可靠的自动警告。不再将此项列为自动化门禁要求。前一轮孤行诊断及渲染证据作为历史记录保留，不代表当前功能。
+- 最终证据 `outputs/phase3-validation/final-review/`（pytest.log、reports.json、summary.json、两份样例的实际 PPTX/check-report.json/逐页 PNG）。git diff --check 通过，基线及固定样例不变，未提交、推送、部署。仅待 Claude 核实删除修订并给出最终结论。
 
 ## 不通过即停
 - 新版式或新视觉合同导致旧内容文件生成失败。

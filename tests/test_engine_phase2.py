@@ -212,15 +212,19 @@ def test_layered_connection_sites_avoid_other_nodes(tmp_path):
         for j in range(4)
         if abs(i - j) == 1
     ]
+    # Phase 3 rejects opposite edges in one graph. Keep all 44 directed
+    # cases, but put opposite directions on separate slides.
+    batches = [[p for p in pairs if p[0] < p[1]], [p for p in pairs if p[0] > p[1]]]
     slides = [
         {
             "layout": "architecture",
             "title": "Layered edge regression",
             "arrangement": "layered",
             "nodes": nodes,
-            "edges": [{"source": a, "target": b} for a, b, _ in pairs[i : i + 12]],
+            "edges": [{"source": a, "target": b} for a, b, _ in batch[i : i + 12]],
         }
-        for i in range(0, len(pairs), 12)
+        for batch in batches
+        for i in range(0, len(batch), 12)
     ]
     spec = DeckSpec.model_validate(
         {"spec_version": "1", "title": "Edge regression", "slides": slides}
@@ -247,6 +251,9 @@ def test_layered_connection_sites_avoid_other_nodes(tmp_path):
                 int(edge._element.xpath(f".//a:{tag}/@idx")[0]) for tag in ("stCxn", "endCxn")
             )
             pair = (shapes[a].name.removeprefix("PDNode_"), shapes[b].name.removeprefix("PDNode_"))
+            if expected[pair] in ((3, 1), (1, 3)):
+                assert edge.width / 914400 == pytest.approx(0.45, abs=0.001)
+
             # Read the line's actual transform, including its direction, rather
             # than calculating endpoints from the desired connection-site rule.
             xfrm = edge._element.xpath("./p:spPr/a:xfrm")[0]
@@ -268,3 +275,13 @@ def test_layered_connection_sites_avoid_other_nodes(tmp_path):
                 failures.append((pair, sites, hits))
     assert len(observed) == len(pairs) and set(observed) == set(expected)
     assert not failures, failures
+
+
+@pytest.mark.parametrize("index", [4, 5])
+def test_reverse_architecture_edges_are_rejected(index):
+    data = pressure()
+    slide = data["slides"][index]
+    first = slide["edges"][0]
+    slide["edges"].append({"source": first["target"], "target": first["source"]})
+    with pytest.raises(ValidationError, match=r"反向重复连线.*请合并成一条"):
+        DeckSpec.model_validate(data)

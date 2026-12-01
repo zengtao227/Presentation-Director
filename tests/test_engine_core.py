@@ -292,3 +292,130 @@ def test_wps_render_uses_resolved_progid_and_registry_view(monkeypatch, tmp_path
     pptx, pdf = tmp_path / "in.pptx", tmp_path / "out.pdf"
     render_check.pptx_to_pdf("wps", pptx, pdf, tmp_path / "profile")
     assert calls == [("PowerPoint.Application", pptx, pdf, 32)]
+
+@pytest.mark.skipif(not HAS_NODE, reason="node or generator deps missing")
+def test_advisory_warnings_do_not_block_export(eng, tmp_path, monkeypatch):
+    from engine.deck_spec import DeckSpec
+
+    task = eng.start_task("质量警告回归")["task"]
+    confirm_like_user(eng, task, "both")
+    version_dir = eng.task_dir(task) / "v1"
+    version_dir.mkdir()
+    quote = {"layout": "quote", "title": "Quote", "quote": "Short", "attribution": "Example"}
+    plain = {"layout": "bullets", "title": "Bullets", "bullets": ["Short content"]}
+    spec = DeckSpec.model_validate(
+        {
+            "spec_version": "1",
+            "title": "Advisory test",
+            "slides": [plain, plain, plain, plain, quote, plain, plain],
+        }
+    )
+    eng._build(spec, version_dir, ("pptx", "html"))
+    for name in ("check", "check_html"):
+        monkeypatch.setattr(
+            render_check, name, lambda *args: render_check.CheckReport("v1", "test", 7, 7)
+        )
+    report = eng.render_check(task)
+    assert report["passed"] and report["issues"] == []
+    warnings = report["warnings"]
+    assert len(warnings) == 1
+    assert warnings[0]["page"] == 1 and "1–4" in warnings[0]["issue"]
+    assert all(set(w) == {"page", "issue", "suggestion"} and w["suggestion"] for w in warnings)
+    assert json.loads((version_dir / "check-report.json").read_text())["warnings"] == warnings
+    assert eng.render_check(task)["warnings"] == warnings
+    exported = eng.export(task, dest_dir=str(tmp_path / "out"))
+    assert Path(exported["pptx"]).is_file() and Path(exported["html"]).is_file()
+    # A genuine hard issue remains blocking even when the advisory list exists.
+    monkeypatch.setattr(
+        render_check,
+        "check",
+        lambda *args: render_check.CheckReport("v1", "test", 7, 7, issues=["文字溢出所属区域"]),
+    )
+    report = eng.render_check(task)
+    assert not report["passed"] and report["warnings"] == warnings
+    with pytest.raises(EngineError, match="检查没有通过"):
+        eng.export(task)
+
+
+def test_layout_warnings_html_only_and_legacy_report(eng, tmp_path, monkeypatch):
+    from engine.deck_spec import DeckSpec
+
+    plain = {"layout": "bullets", "title": "Bullets", "bullets": ["Short content"]}
+    quote = {"layout": "quote", "title": "Quote", "quote": "Short", "attribution": "Example"}
+    # Two repeated pages are not a warning; two separated runs of three are.
+    spec = DeckSpec.model_validate(
+        {
+            "spec_version": "1",
+            "title": "Layout test",
+            "slides": [plain, plain, quote, plain, plain, plain, quote, plain, plain, plain],
+        }
+    )
+    out = tmp_path / "html"
+    out.mkdir()
+    eng._build(spec, out, ("html",))
+    monkeypatch.setattr(
+        render_check, "check_html", lambda *args: render_check.CheckReport("v1", "test", 10, 10)
+    )
+    report = eng._check_outputs(out, "v1", 10)
+    assert report["passed"] and [w["page"] for w in report["warnings"]] == [4, 8]
+    # Older PPTX versions use the same content-based warnings.
+    (out / "final.pptx").touch()
+    monkeypatch.setattr(
+        render_check, "check", lambda *args: render_check.CheckReport("v1", "test", 10, 10)
+    )
+    assert eng._check_outputs(out, "v1", 10)["warnings"] == report["warnings"]
+
+
+@pytest.mark.skipif(not HAS_NODE, reason="node or generator deps missing")
+@pytest.mark.parametrize("failure", [False, True])
+def test_resolved_assets_are_temporary(eng, tmp_path, monkeypatch, failure):
+    import subprocess
+
+    from PIL import Image
+
+    from engine.deck_spec import DeckSpec
+
+    source = tmp_path / "authorized.png"
+    Image.new("RGB", (320, 180)).save(source)
+    spec = DeckSpec.model_validate(
+        {
+            "spec_version": "1",
+            "title": "Asset test",
+            "slides": [
+                {
+                    "layout": "screenshot",
+                    "title": "Screenshot",
+                    "image_path": str(source),
+                    "bullets": ["One", "Two"],
+                }
+            ],
+        }
+    )
+    assets = eng._screenshot_assets(spec, {"sources": [{"path": str(source)}]})
+    assert assets
+    out = tmp_path / "deck"
+    out.mkdir()
+    seen = []
+    original_run = subprocess.run
+
+    def run(command, **kwargs):
+        asset_path = Path(command[-1])
+        assert asset_path.name == "resolved-assets.json" and asset_path.parent != out
+        assert json.loads(asset_path.read_text()) == assets
+        seen.append(asset_path)
+        if failure:
+            return subprocess.CompletedProcess(command, 1, "", "synthetic failure")
+        return original_run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    if failure:
+        with pytest.raises(EngineError, match="synthetic failure"):
+            eng._build(spec, out, ("pptx",), assets=assets)
+    else:
+        from pptx import Presentation
+
+        eng._build(spec, out, ("pptx", "html"), assets=assets)
+        assert any(s.shape_type == 13 for s in Presentation(out / "final.pptx").slides[0].shapes)
+        assert "data:image/png;base64," in (out / "final.html").read_text()
+    assert len(seen) == 1 and not seen[0].exists() and not seen[0].parent.exists()
+    assert not (out / "resolved-assets.json").exists()

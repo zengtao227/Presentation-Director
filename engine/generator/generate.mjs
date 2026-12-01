@@ -328,7 +328,7 @@ const layouts = {
       outer.forEach((n,i)=>{const theta=-Math.PI/2+i*2*Math.PI/outer.length;
         boxes.set(n.id,{x:cx+Math.cos(theta)*(c.width/2-w/2-.15)-w/2,y:cy+Math.sin(theta)*1.72-h/2,w,h});});
     }else{
-      const groups=[...new Set(s.nodes.map(n=>n.group))],labelW=1.62,gap=.26, wArea=c.width-labelW-gap;
+      const groups=[...new Set(s.nodes.map(n=>n.group))],labelW=1.62,gap=.45, wArea=c.width-labelW-gap;
       const rowH=4.65/groups.length;
       groups.forEach((g,i)=>{
         const ns=s.nodes.filter(n=>n.group===g),w=Math.min(3.4,(wArea-(ns.length-1)*gap)/ns.length),h=Math.min(.88,rowH-.36),y=1.95+i*rowH+(rowH-h)/2;

@@ -13,11 +13,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
 from datetime import datetime
 from http.server import ThreadingHTTPServer
+from itertools import groupby
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -304,17 +306,20 @@ class Engine:
             contract_path = out_dir / "visual-contract.json"
             contract_path.write_text(json.dumps(design or {}, ensure_ascii=False, indent=2), encoding="utf-8")
             command.append(str(contract_path))
-        if assets:
-            assets_path = out_dir / "resolved-assets.json"
-            assets_path.write_text(json.dumps(assets), encoding="utf-8")
-            command.append(str(assets_path))
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=300,
-            check=False,
-        )
+        # Keep decoded image data only as long as the generator needs it. The
+        # temporary directory is cleaned even if the child fails or times out.
+        with tempfile.TemporaryDirectory(prefix="pd-assets-") as temporary:
+            if assets:
+                assets_path = Path(temporary) / "resolved-assets.json"
+                assets_path.write_text(json.dumps(assets), encoding="utf-8")
+                command.append(str(assets_path))
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
         if result.returncode != 0 or not pptx.is_file():
             raise EngineError(f"生成失败：{result.stderr.strip()[-800:]}")
         outputs["pptx"] = str(pptx)
@@ -365,10 +370,24 @@ class Engine:
         if not reports:
             raise EngineError(f"{version} 里没有生成好的文件。")
         first = next(iter(reports.values()))
+        # Advisory warnings are separate from the hard renderer checks.
+        spec = json.loads((version_dir / "deck-spec.json").read_text(encoding="utf-8"))
+        warnings = []
+        page = 1
+        for layout, run in groupby(spec["slides"], key=lambda slide: slide["layout"]):
+            count = len(list(run))
+            if count >= 3:
+                warnings.append({
+                    "page": page,
+                    "issue": f"第 {page}–{page + count - 1} 页连续使用 {layout} 版式",
+                    "suggestion": "建议适当变换版式，保持内容与视觉节奏",
+                })
+            page += count
         combined = {
             "version": version,
             "passed": all(r.passed for r in reports.values()),
             "issues": [i for r in reports.values() for i in r.issues],
+            "warnings": warnings,
             "expected_pages": expected,
             "pages": first.pages,
             "renderer": " + ".join(r.renderer for r in reports.values()),

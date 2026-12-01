@@ -1,6 +1,11 @@
 # Handoff
 
-## 2026-12-02 — 视觉升级 Phase 2 已验收（当前续做入口）
+## 2026-12-02 — 视觉升级 Phase 3 已验收（当前续做入口）
+
+- 质量门禁只做了实测出现过的问题：`check-report.json` 新增不阻断导出的 `warnings`（目前只有“连续 3 页及以上同一版式”）；分层图同层节点间距 0.45 英寸；拒绝反向重复连线；截图数据改用临时文件。中文末行孤字估算在实测中漏报、误报各一次，已删除，改由 owner 人工审阅总览图把关。203/203 测试通过，Claude 审查 APPROVE。
+- 下一步 Phase 4：在 Necto 侧边栏用同一句自然语言请求、相同的确认设置重新跑全流程，与 v1 对比（E8）。
+
+## 2026-12-02 — 视觉升级 Phase 2 已验收
 
 - 8 种语义版式（metrics、bento、process、comparison、architecture、screenshot、section、quote）已完成，PPTX、HTML、两者都要三种输出均支持；截图只读已确认资料范围内的本地图片，由 Pillow 计算尺寸，缺图退回文字版；架构图用原生形状和绑定连接线，分层图只允许相邻层或同层相邻连线，连接点固定上下或左右。
 - Claude 三轮审查后 APPROVE；owner 确认四种风格总览图、节点拖动效果和 HTML 架构图的简化形式。全量测试 197/197。验收记录见 `.agent/evals/visual-upgrade.md`，回归样例在 `fixtures/visual-upgrade/`。

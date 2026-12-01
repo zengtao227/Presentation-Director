@@ -213,6 +213,8 @@ class ArchitectureSlide(SlideBase):
         for e in self.edges:
             if e.source not in ids or e.target not in ids or e.source == e.target:
                 raise ValueError("架构图连线必须引用两个不同的已有节点")
+            if (e.target, e.source) in pairs:
+                raise ValueError(f"架构图反向重复连线 {e.source}→{e.target} 与 {e.target}→{e.source}，请合并成一条")
         if self.arrangement == "radial":
             if self.center not in ids or len(self.nodes) > 7:
                 raise ValueError("中心辐射图必须指定已有中心节点，最多 7 个节点")
