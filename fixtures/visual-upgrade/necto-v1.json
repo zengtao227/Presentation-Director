@@ -1,0 +1,216 @@
+{
+  "spec_version": "1",
+  "title": "Necto｜让 AI 走进真实工作",
+  "language": "zh-CN",
+  "theme": {
+    "background": "#f8fafc",
+    "text": "#1e293b",
+    "accent": "#0ea5e9",
+    "accent2": "#10b981",
+    "font_face": "Microsoft YaHei"
+  },
+  "slides": [
+    {
+      "notes": "产品定位：docs/site/necto-cn/cn/index.html；原名 WebMCP，见 README.md。",
+      "layout": "cover",
+      "title": "Necto｜让 AI 走进真实工作",
+      "subtitle": "从网页对话到受控执行：连接项目、网页与电脑工具",
+      "footnote": "工程技术介绍 · 2026 年 12 月"
+    },
+    {
+      "notes": "概念性能力对比，不是对所有 AI 产品的功能断言。来源：docs/site/necto-cn/personal/index.html。",
+      "layout": "two_column",
+      "title": "01  从回答问题，到完成任务",
+      "left": {
+        "heading": "仅有对话时",
+        "bullets": [
+          "AI 生成建议、代码或文稿",
+          "用户手动传递页面与文件上下文",
+          "用户自行执行操作并核对结果"
+        ]
+      },
+      "right": {
+        "heading": "接入 Necto 后",
+        "bullets": [
+          "从实际页面和授权项目获取上下文",
+          "调用已有工具执行范围明确的任务",
+          "读取结果、运行检查并交付成果"
+        ]
+      }
+    },
+    {
+      "notes": "逻辑架构：用户 → Side Panel → Provider → 工具请求；浏览器工具处理页面，本机工具经 Native Messaging 到 Companion，返回执行结果。来源：README.md；docs/distribution/chrome-web-store-0.9.32.2-review.md。",
+      "layout": "two_column",
+      "title": "02  核心架构：浏览器与本机协同",
+      "left": {
+        "heading": "Chrome 扩展 · 交互与 AI",
+        "bullets": [
+          "Side Panel：对话和任务入口",
+          "Provider 适配：连接用户选定的 AI",
+          "Browser MCP：页面读取与交互"
+        ]
+      },
+      "right": {
+        "heading": "Companion · 本机执行",
+        "bullets": [
+          "Native Messaging：连接浏览器与本机",
+          "Native Runtime / Host Control：授权工具调用",
+          "Workspace、命令与应用 MCP 服务"
+        ]
+      }
+    },
+    {
+      "notes": "来源：docs/site/necto-cn/personal/index.html。",
+      "layout": "table",
+      "title": "03  一个工作入口，三类核心能力",
+      "table": {
+        "header": [
+          "能力",
+          "典型任务",
+          "验证方式"
+        ],
+        "rows": [
+          [
+            "项目开发",
+            "阅读代码、修改功能、执行测试",
+            "检查 diff 和测试结果"
+          ],
+          [
+            "网页能力",
+            "读取页面、比较资料、辅助填表",
+            "核对真实页面及表单"
+          ],
+          [
+            "电脑工具",
+            "处理授权文件、调用已安装工具",
+            "检查文件及命令退出状态"
+          ]
+        ]
+      },
+      "takeaway": "将 AI 输出与实际任务的验收结果联系起来。"
+    },
+    {
+      "notes": "来源：docs/site/necto-cn/cn/index.html、personal/index.html；docs/user-guides/chatgpt-mcp-zh.md。各 Provider 的费用、额度与可用性由其自身决定；不承诺所有模式功能完全相同。",
+      "layout": "two_column",
+      "title": "04  用户可选择适合任务的 AI",
+      "left": {
+        "heading": "网页模式",
+        "bullets": [
+          "ChatGPT、Gemini",
+          "DeepSeek、豆包",
+          "使用用户自己的 AI 账户"
+        ]
+      },
+      "right": {
+        "heading": "API 与本地模型",
+        "bullets": [
+          "Universal API：自备 API Key",
+          "Ollama：使用本机配置的模型",
+          "ChatGPT MCP：需相应工作区权限及配置"
+        ]
+      }
+    },
+    {
+      "notes": "来源：docs/site/necto-cn/personal/index.html；docs/distribution/chrome-web-store-0.9.32.2-review.md；acceptance/0.9.32.4-20261129/REPORT.md。页面文字会发给所选 AI；本机执行不等于所有数据均留在本机。无障碍读取不返回密码框内容；撤销 Host Access 停止该能力。",
+      "layout": "two_column",
+      "title": "05  执行权限由用户决定",
+      "left": {
+        "heading": "限定访问范围",
+        "bullets": [
+          "Workspace：仅访问选定文件夹",
+          "写入由文件夹写权限控制",
+          "Host Access：本机临时高信任授权"
+        ]
+      },
+      "right": {
+        "heading": "页面与敏感数据",
+        "bullets": [
+          "优先直接读取授权页面",
+          "受限页面可经授权进行只读无障碍读取",
+          "截图支持预览、遮盖及拒绝分享"
+        ]
+      }
+    },
+    {
+      "notes": "来源：docs/application-adapters/README.md（2026-10-20 的证据等级）。WPS/Canva 是特定版本、路径与设备的实测，非全平台支持承诺；Illustrator 与 Keynote 未完成真实编辑验收。本次 Presentation Director 调用已完成任务建立及方向确认，最终导出状态以实际工具回执为准。",
+      "layout": "bullets",
+      "title": "06  应用 MCP：扩展专业工作能力",
+      "bullets": [
+        "MCP（模型上下文协议）：统一发现与调用应用工具",
+        "按应用选择厂商接口、认证及适配方式",
+        "WPS、Canva 已有实际编辑与保存验证记录",
+        "Illustrator、Keynote 等仍需进一步真实应用验收",
+        "本次演示即通过 Necto 调用 Presentation Director"
+      ]
+    },
+    {
+      "notes": "来源：acceptance/0.9.32.4-20261129/REPORT.md（验证、HP 真机账户验收）。不将软件测试数量解释为用户收益或业务绩效。",
+      "layout": "table",
+      "title": "07  工程证据：从测试到真实设备",
+      "table": {
+        "header": [
+          "验收对象",
+          "记录结果"
+        ],
+        "rows": [
+          [
+            "0.9.32.4 两轮完整检查",
+            "每轮 2,896 通过 / 0 失败 / 9 跳过"
+          ],
+          [
+            "冻结发布包 SHA-256 校验",
+            "7/7 通过"
+          ],
+          [
+            "Windows 真机 ChatGPT Web 读页",
+            "通过"
+          ],
+          [
+            "真机截图及拒绝分享",
+            "通过"
+          ],
+          [
+            "该真机 ChatGPT MCP",
+            "未测试"
+          ]
+        ]
+      },
+      "takeaway": "证据限于对应版本、测试范围及设备，不等于全面功能认证。"
+    },
+    {
+      "notes": "来源：docs/site/necto-cn/cn/index.html、personal/index.html、solutions/index.html。科研和教学是基于能力的建议场景，不是已验证客户案例。行业方向是定制服务，不是个人版内置成熟模块。",
+      "layout": "two_column",
+      "title": "08  从个人工具到行业工作台",
+      "left": {
+        "heading": "个人使用",
+        "bullets": [
+          "科研资料：读页、比对并整理来源",
+          "教学与学习：整理授权文件和材料",
+          "工程实践：理解项目、修改并验证",
+          "本地官网文案注明个人产品目前免费"
+        ]
+      },
+      "right": {
+        "heading": "行业定制方向",
+        "bullets": [
+          "留学服务：材料、申请进度与顾问任务",
+          "移民服务：案例文档、检查清单与里程碑",
+          "猎头招聘：岗位、候选人及面试进展",
+          "按需求调研、试点和人工审核确定范围"
+        ]
+      }
+    },
+    {
+      "notes": "来源：README.md、docs/site/necto-cn/personal/index.html、acceptance/0.9.32.4-20261129/REPORT.md。安装支持文档列有 Windows、macOS 与 Ubuntu Linux。来源均为用户提供的本地项目；未联网研究。建议评估指标为本次演示提出的验证框架，不是既有统计。",
+      "layout": "closing",
+      "title": "09  让 AI 的工作成果可核对",
+      "items": [
+        "安装 Chrome 扩展与必需的 Companion，登录面板",
+        "选定 AI 服务、目标页面或授权项目",
+        "从小任务开始：读取 → 执行 → 检查 → 交付",
+        "后续评估：任务耗时、完成率、错误率及人工审核成本",
+        "现有资料未提供上述业务指标，暂不作量化收益承诺"
+      ]
+    }
+  ]
+}

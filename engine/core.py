@@ -209,7 +209,9 @@ class Engine:
         version = f"v{int(existing[-1][1:]) + 1 if existing else 1}"
         version_dir = task_dir / version
         version_dir.mkdir()
-        outputs = self._build(spec, version_dir, formats, self._html_theme(brief))
+        outputs = self._build(
+            spec, version_dir, formats, self._html_theme(brief), self._confirmed_design(brief)
+        )
         return {"task": task, "version": version, "slides": len(spec.slides), **outputs}
 
     @staticmethod
@@ -219,12 +221,30 @@ class Engine:
         suggested = candidate.get("suggested_html_theme") if isinstance(candidate, dict) else None
         return brief.get("html_theme_key") or suggested
 
+    def _confirmed_design(self, brief: dict[str, Any]) -> dict[str, Any] | None:
+        direction = brief.get("visual_direction")
+        candidate = direction.get("selected_candidate") if isinstance(direction, dict) else None
+        if not isinstance(candidate, dict):
+            return None
+        design = candidate.get("design")
+        if isinstance(design, dict):
+            return design
+        # Pre-upgrade confirmations have a key and palette, but no executable parameters.
+        # Resolve the same candidate, never reselect a direction from today's recommendations.
+        for item in self.pd.build_visual_candidates(
+            str(brief.get("topic", "")), brief.get("selections", {})
+        ):
+            if item.key == candidate.get("key"):
+                return item.design
+        return None
+
     def _build(
         self,
         spec: DeckSpec,
         out_dir: Path,
         formats: tuple[str, ...] = ("pptx",),
         theme: str | None = None,
+        design: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         spec_path = out_dir / "deck-spec.json"
         spec_path.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
@@ -234,8 +254,13 @@ class Engine:
         if "pptx" not in formats:
             return outputs
         pptx = out_dir / "final.pptx"
+        command = [self.node, str(GENERATOR), str(spec_path), str(pptx)]
+        if design is not None:
+            contract_path = out_dir / "visual-contract.json"
+            contract_path.write_text(json.dumps(design, ensure_ascii=False, indent=2), encoding="utf-8")
+            command.append(str(contract_path))
         result = subprocess.run(
-            [self.node, str(GENERATOR), str(spec_path), str(pptx)],
+            command,
             capture_output=True,
             text=True,
             timeout=300,
@@ -248,7 +273,7 @@ class Engine:
 
     @staticmethod
     def _apply_confirmed_palette(raw: str, brief: dict[str, Any]) -> str:
-        """Use the colours of the visual direction the user confirmed unless the spec sets its own."""
+        """The user-confirmed palette takes precedence over any model-supplied theme."""
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
@@ -256,7 +281,7 @@ class Engine:
         direction = brief.get("visual_direction")
         candidate = direction.get("selected_candidate") if isinstance(direction, dict) else None
         palette = candidate.get("palette") if isinstance(candidate, dict) else None
-        if not isinstance(data, dict) or "theme" in data:
+        if not isinstance(data, dict):
             return raw
         if not isinstance(palette, list) or len(palette) < 4:
             return raw

@@ -1224,6 +1224,7 @@ class VisualCandidate:
     html_animation: str = "minimal"
     html_gradient: str = ""
     suggested_html_theme: str = ""
+    design: JsonDict | None = None
 
 
 DESIGN_SOURCE_MODES: tuple[str, ...] = (
@@ -3123,6 +3124,7 @@ def visual_candidate_to_json(candidate: VisualCandidate) -> JsonDict:
         "html_animation": candidate.html_animation,
         "html_gradient": candidate.html_gradient,
         "suggested_html_theme": candidate.suggested_html_theme,
+        "design": candidate.design,
     }
 
 
@@ -3295,6 +3297,15 @@ def build_visual_candidates(
         html_animation="rich",
         html_gradient="",
         suggested_html_theme="minimal-white",
+        design={
+            "font_display": "Arial", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.72, "gap": 0.38, "padding": 0.32,
+            "title_size": 34, "hero_size": 46, "body_size": 23, "column_size": 20,
+            "card_shape": "roundRect", "card_style": "filled",
+            "cover_align": "left", "decoration": "hero",
+            "card": "#F6F5F4", "line": "#E6E6E6",
+        },
     )
 
     academic_paper = VisualCandidate(
@@ -3315,6 +3326,15 @@ def build_visual_candidates(
         html_animation="minimal",
         html_gradient="",
         suggested_html_theme="academic-paper",
+        design={
+            "font_display": "Times New Roman", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.72, "gap": 0.32, "padding": 0.3,
+            "title_size": 30, "hero_size": 44, "body_size": 21, "column_size": 19,
+            "card_shape": "rect", "card_style": "outline",
+            "cover_align": "left", "decoration": "rule",
+            "card": "#F3E8E4", "line": "#D9CCC7",
+        },
     )
 
     business_report = VisualCandidate(
@@ -3335,6 +3355,15 @@ def build_visual_candidates(
         html_animation="minimal",
         html_gradient="",
         suggested_html_theme="corporate-clean",
+        design={
+            "font_display": "Arial", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.65, "gap": 0.34, "padding": 0.32,
+            "title_size": 32, "hero_size": 46, "body_size": 23, "column_size": 20,
+            "card_shape": "rect", "card_style": "filled",
+            "cover_align": "left", "decoration": "bar",
+            "card": "#E9EEF4", "line": "#CBD5E1",
+        },
     )
 
     # ── 3 dark-background candidates ─────────────────────────────────
@@ -3356,6 +3385,15 @@ def build_visual_candidates(
         html_animation="rich",
         html_gradient="linear-gradient(135deg, #1a1a2e, #16213e, #0f3460)",
         suggested_html_theme="pitch-deck-vc",
+        design={
+            "font_display": "Arial", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.88, "gap": 0.44, "padding": 0.36,
+            "title_size": 36, "hero_size": 50, "body_size": 24, "column_size": 21,
+            "card_shape": "roundRect", "card_style": "filled",
+            "cover_align": "center", "decoration": "hero",
+            "card": "#202D46", "line": "#46556F",
+        },
     )
 
     premium_brand = VisualCandidate(
@@ -3376,6 +3414,15 @@ def build_visual_candidates(
         html_animation="expressive",
         html_gradient="",
         suggested_html_theme="glassmorphism",
+        design={
+            "font_display": "Arial", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.82, "gap": 0.4, "padding": 0.36,
+            "title_size": 34, "hero_size": 48, "body_size": 23, "column_size": 20,
+            "card_shape": "roundRect", "card_style": "outline",
+            "cover_align": "center", "decoration": "frame",
+            "card": "#18213A", "line": "#384568",
+        },
     )
 
     tech_blueprint = VisualCandidate(
@@ -3396,6 +3443,15 @@ def build_visual_candidates(
         html_animation="moderate",
         html_gradient="linear-gradient(135deg, #0f0c29, #0d1b2a, #1a2744)",
         suggested_html_theme="blueprint",
+        design={
+            "font_display": "Arial", "font_body": "Arial",
+            "font_cjk": "Microsoft YaHei",
+            "margin": 0.58, "gap": 0.3, "padding": 0.28,
+            "title_size": 31, "hero_size": 44, "body_size": 21, "column_size": 19,
+            "card_shape": "rect", "card_style": "outline",
+            "cover_align": "left", "decoration": "grid",
+            "card": "#14293D", "line": "#34506A",
+        },
     )
 
     base_candidates: tuple[VisualCandidate, ...] = (
@@ -3415,6 +3471,14 @@ def build_visual_candidates(
         "general":     "product-launch",
         "sports":      "business-report",
     }.get(context, "product-launch")
+
+    # Explicit preference affects the recommendation, never the user's final choice.
+    priority_key = {
+        "restrained": "business-report",
+        "technical": "tech-blueprint",
+        "investor": "investor-pitch",
+        "academic-editorial": "academic-paper",
+    }.get(selection_value(selections, "visual_freedom"), priority_key)
 
     ordered: list[VisualCandidate] = sorted(
         base_candidates,

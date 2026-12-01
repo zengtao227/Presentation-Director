@@ -79,7 +79,7 @@ def get_status(task: str) -> dict[str, Any]:
 
 @server.tool()
 def generate(task: str, deck_spec: DeckSpec) -> dict[str, Any]:
-    """按用户已确认的方向和输出格式生成一个新版本（PPTX、HTML 或两者）。deck_spec 是逐页内容；未确认时会被拒绝。"""
+    """按用户已确认的方向和输出格式生成一个新版本（PPTX、HTML 或两者）。deck_spec 是逐页内容，须匹配已确认受众及目标；内部测试证据仅用于适合的技术/验收场景。用户确认的视觉方向优先，不要写 theme。未确认时会被拒绝。"""
     with quiet():
         return engine().generate(task, deck_spec.model_dump_json())
 

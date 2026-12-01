@@ -1,5 +1,15 @@
 # Handoff
 
+## 2026-12-01 — 视觉升级 Phase 1 已验收（当前续做入口）
+
+- Claude 第二轮独立审查 APPROVE，首轮重要问题已修复；owner 查看商务简报和高端品牌两张 PowerPoint 总览图后确认满意。Phase 1 到此冻结，下一阶段为 8 种语义版式。
+- 6 个确认页视觉方向实际驱动 PPTX 设计参数；用户确认配色优先；中西文字体分开且东亚字体固定 Microsoft YaHei；改进原 6 种版式及内容适配、双栏卡片紧凑构图；真实 PDF 文字完整性及区域检查。未更改 deck-spec schema 和确认/导出守卫。WPS COM 兼容入口及位数识别经 HP 实机验证后修正。
+- 最新全量测试 167/167；Claude 独立复跑同样通过。Mac PowerPoint、HP WPS 12.2.0.23196、HP LibreOffice 26.2.7.3 对同样 9 份输入各渲染 80 页，SHA-256 一致，240 页自动检查全部通过。Claude 未独立复核 HP 汇总文件；owner 人工审阅为两种风格，不代表 240 页逐页审阅。
+- 正式验收及完整证据相对路径见 `.agent/evals/visual-upgrade.md`，本地证据根目录 `outputs/phase1-review-fixes/final-validation/`；三份固定回归样例在 `fixtures/visual-upgrade/`。原 v1 保留。Windows 上 LibreOffice 已经 owner 授权安装并验证，默认 WPS 文件关联不变。
+- 下一步：严格按已批准的设计方案进行 Phase 2（8 种语义版式、原生可编辑图示及授权素材）。内容页构图差异继续加强；卡片短线与标题距离适当增大。中英混排孤行警告、遮挡/图表文字检查留 Phase 3；Windows 安装器的 WPS 识别同步留 Phase 5。Mac LibreOffice 中文缺失仍为已知限制。HTML 统一和新版 Necto 全流程未验收；不提前发布、不更新现有安装态。
+
+以下为历史开发记录，旧工作树状态和续做顺序不再代表当前状态。
+
 ## 2026-11-30 — Necto 集成及跨平台产品化（最新主线，12-01 续做入口）
 
 ### 产品决策（owner 已确认）

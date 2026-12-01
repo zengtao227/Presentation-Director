@@ -1,0 +1,169 @@
+{
+  "spec_version": "1",
+  "title": "English layout stress fixture",
+  "language": "en-US",
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "A reliable workflow for collaborative engineering delivery",
+      "subtitle": "A synthetic fixture with long and short text, mixed line lengths and native editable PowerPoint objects.",
+      "footnote": "Synthetic fixture · visual validation"
+    },
+    {
+      "layout": "bullets",
+      "title": "Long and short statements with consistent hierarchy",
+      "bullets": [
+        "Read the approved source materials before making changes.",
+        "Keep the existing workflow and its authorization checks intact while improving the presentation and validating output.",
+        "Retain editable native objects.",
+        "Use the confirmed direction rather than a model-selected color palette.",
+        "Report missing text, clipping and unexpected geometry before export."
+      ]
+    },
+    {
+      "layout": "two_column",
+      "title": "Compare short content with a longer set of responsibilities",
+      "left": {
+        "heading": "User interaction",
+        "bullets": [
+          "Confirm the intended outcome.",
+          "Choose the visual direction and provide approved material."
+        ]
+      },
+      "right": {
+        "heading": "Cross-platform execution and validation",
+        "bullets": [
+          "Use an existing tool within the agreed scope.",
+          "Compare the actual rendered output against the input and record discrepancies.",
+          "Keep the final deck editable in the target application.",
+          "Preserve the user's selected visual style."
+        ]
+      }
+    },
+    {
+      "layout": "two_column",
+      "title": "Low density cards with a single point",
+      "left": {
+        "heading": "Input",
+        "bullets": [
+          "Approved material."
+        ]
+      },
+      "right": {
+        "heading": "Output",
+        "bullets": [
+          "Editable deck."
+        ]
+      }
+    },
+    {
+      "layout": "chart",
+      "title": "Synthetic delivery indicators for six categories",
+      "chart": {
+        "type": "line",
+        "categories": [
+          "January",
+          "February",
+          "March",
+          "April",
+          "May",
+          "June"
+        ],
+        "series": [
+          {
+            "name": "Planned",
+            "values": [
+              70,
+              75,
+              80,
+              85,
+              90,
+              95
+            ]
+          },
+          {
+            "name": "Observed",
+            "values": [
+              72,
+              73,
+              82,
+              86,
+              88,
+              94
+            ]
+          }
+        ],
+        "unit": "%"
+      },
+      "takeaway": "Illustrative values only; these are not actual product performance results."
+    },
+    {
+      "layout": "table",
+      "title": "Five columns with six rows of editable text",
+      "table": {
+        "header": [
+          "Module",
+          "Owner",
+          "Status",
+          "Evidence",
+          "Next step"
+        ],
+        "rows": [
+          [
+            "Browser",
+            "A",
+            "Passed",
+            "Page readback",
+            "Keep evidence"
+          ],
+          [
+            "Projects",
+            "B",
+            "In progress",
+            "Execution result",
+            "Confirm scope"
+          ],
+          [
+            "Rendering",
+            "C",
+            "Pending",
+            "Mixed text",
+            "Verify fonts"
+          ],
+          [
+            "Generation",
+            "D",
+            "Passed",
+            "Page count",
+            "Review output"
+          ],
+          [
+            "Versions",
+            "E",
+            "In progress",
+            "File integrity",
+            "Verify export"
+          ],
+          [
+            "Delivery",
+            "F",
+            "Pending",
+            "Native editing",
+            "Check result"
+          ]
+        ]
+      },
+      "takeaway": "Check the actual rendered text in its corresponding table cell."
+    },
+    {
+      "layout": "closing",
+      "title": "Acceptance and next actions",
+      "items": [
+        "Verify that the selected direction reaches the generator.",
+        "Inspect actual rendered pages and editable content.",
+        "Keep the evidence for repeatable regression testing.",
+        "Complete target application checks before release."
+      ]
+    }
+  ]
+}

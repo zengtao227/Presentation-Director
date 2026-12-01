@@ -48,10 +48,12 @@ def confirm_like_user(eng: Engine, task: str, output_format: str | None = None) 
 
 
 @pytest.fixture(autouse=True)
-def _render_with_libreoffice_in_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Tests compare page counts only; keep them from opening the developer's PowerPoint or Keynote.
-    if render_check.find_soffice() is not None:
-        monkeypatch.setenv("PD_PPTX_RENDERER", "libreoffice")
+def _render_with_available_office_in_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Actual rendered text is now checked; do not force the historically broken
+    # Mac LibreOffice CJK renderer when the native PowerPoint renderer is available.
+    renderer = render_check.find_pptx_renderer()
+    if renderer is not None:
+        monkeypatch.setenv("PD_PPTX_RENDERER", renderer[0])
 
 
 @pytest.fixture()
@@ -91,11 +93,13 @@ def test_full_flow_generate_check_export(eng: Engine, tmp_path: Path) -> None:
 
     first = eng.generate(task, SAMPLE)
     assert first["version"] == "v1" and Path(first["pptx"]).is_file()
+    contract = json.loads((Path(first["pptx"]).parent / "visual-contract.json").read_text())
+    assert contract == eng._confirmed_design(eng.status(task)["confirmed_brief"])
     with pytest.raises(EngineError, match="还没有做渲染检查"):
         eng.export(task)
 
     report = eng.render_check(task)
-    if render_check.find_soffice() is None:
+    if render_check.find_pptx_renderer() is None:
         assert not report["passed"] and any("LibreOffice" in i for i in report["issues"])
         with pytest.raises(EngineError, match="检查没有通过"):
             eng.export(task)
@@ -110,26 +114,35 @@ def test_full_flow_generate_check_export(eng: Engine, tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not HAS_NODE, reason="node or generator deps missing")
-def test_structure_check_flags_overflowing_text(tmp_path: Path) -> None:
+def test_render_check_flags_overflowing_text(tmp_path: Path) -> None:
     import subprocess
 
     from engine.core import GENERATOR
     from engine.deck_spec import DeckSpec
 
+    from pptx import Presentation
+    from pptx.util import Inches
+
     spec = json.loads(SAMPLE)
     spec["slides"] = [
-        {
-            "layout": "bullets",
-            "title": "很长的要点",
-            "bullets": ["这是一条故意写得非常长的要点" * 8] * 6,
-        }
+        {"layout": "bullets", "title": "Overflow fixture", "bullets": ["First line", "Second line", "Third line"]}
     ]
     path = tmp_path / "spec.json"
     path.write_text(DeckSpec.model_validate(spec).model_dump_json(), encoding="utf-8")
     pptx = tmp_path / "long.pptx"
     subprocess.run(["node", str(GENERATOR), str(path), str(pptx)], check=True, capture_output=True)
-    issues = render_check.structure_issues(pptx)
-    assert any("溢出" in i for i in issues), issues
+    # Deliberately constrain a native box in the middle of the page: all words
+    # can still appear on the PDF page, but cannot fit their assigned region.
+    prs = Presentation(pptx)
+    box = next(sh for sh in prs.slides[0].shapes if sh.has_text_frame and "First line" in sh.text)
+    box.top = Inches(3)
+    box.height = Inches(.35)
+    prs.save(pptx)
+    if render_check.find_pptx_renderer() is None:
+        pytest.skip("no office renderer installed")
+    report = render_check.check(pptx, "long", 1, tmp_path / "profile")
+    assert not report.passed
+    assert any("文字溢出所属区域" in i for i in report.issues), report.issues
 
 
 def test_mcp_server_lists_tools_and_passes_refusals_through(
@@ -162,7 +175,7 @@ def test_mcp_server_lists_tools_and_passes_refusals_through(
     anyio.run(run)
 
 
-def test_confirmed_palette_is_used_unless_spec_sets_a_theme() -> None:
+def test_confirmed_palette_overrides_model_theme() -> None:
     brief = {
         "visual_direction": {
             "selected_candidate": {"palette": ["#ffffff", "#0f172a", "#7c3aed", "#06b6d4"]}
@@ -178,7 +191,31 @@ def test_confirmed_palette_is_used_unless_spec_sets_a_theme() -> None:
     own = json.loads(SAMPLE)
     own["theme"] = {"accent": "#ff0000"}
     kept = json.loads(Engine._apply_confirmed_palette(json.dumps(own), brief))
-    assert kept["theme"] == {"accent": "#ff0000"}
+    assert kept["theme"] == without_theme["theme"]
+
+
+def test_visual_preference_reorders_but_does_not_remove_candidates(eng: Engine) -> None:
+    selections = {
+        "audience": {"value": "teachers-researchers"},
+        "deck_type": {"value": "engineering-platform"},
+        "visual_freedom": {"value": "technical"},
+    }
+    candidates = eng.pd.build_visual_candidates("Necto", selections)
+    assert candidates[0].key == "tech-blueprint"
+    assert len(candidates) == len({c.key for c in candidates}) == 6
+    assert all(c.design and c.design["font_cjk"] == "Microsoft YaHei" for c in candidates)
+    selected = eng.pd.apply_visual_selection(
+        {"topic": "Necto", "selections": selections}, {"visual_candidate": ["business-report"]}
+    )
+    assert selected["visual_direction"]["selected_candidate"]["key"] == "business-report"
+    assert eng._confirmed_design(selected) == selected["visual_direction"]["selected_candidate"]["design"]
+
+
+def test_legacy_confirmation_keeps_its_candidate(eng: Engine) -> None:
+    old = {"topic": "Necto", "visual_direction": {"selected_candidate": {"key": "tech-blueprint"}}}
+    design = eng._confirmed_design(old)
+    assert design is not None and design["decoration"] == "grid"
+    assert render_check._normalized_text("⼝⽂") == "口文"
 
 
 def test_wait_for_confirmation_returns_once_the_user_clicks(eng: Engine) -> None:
@@ -218,8 +255,9 @@ def test_both_formats_generate_check_and_export(eng: Engine, tmp_path: Path) -> 
     assert Path(built["pptx"]).is_file() and Path(built["html"]).is_file()
     report = eng.render_check(task)
     assert set(report["formats"]) == {"pptx", "html"}
-    if not report["passed"]:
-        pytest.skip("renderer missing on this machine: " + "; ".join(report["issues"]))
+    if render_check.find_pptx_renderer() is None or render_check.find_browser() is None:
+        pytest.skip("required renderer missing on this machine")
+    assert report["passed"], report["issues"]
     exported = eng.export(task, dest_dir=str(tmp_path / "out"))
     assert exported["pptx"].endswith(".pptx") and exported["html"].endswith(".html")
 
@@ -230,3 +268,27 @@ def test_office_app_is_preferred_over_libreoffice(monkeypatch: pytest.MonkeyPatc
     if found is None or found[0] == "libreoffice":
         pytest.skip("no PowerPoint, WPS or Keynote on this machine")
     assert found[0] in {"powerpoint-mac", "keynote", "powerpoint-win", "wps"}
+
+
+@pytest.mark.parametrize(
+    "servers,powerpoint,wps",
+    [
+        ({"PowerPoint.Application": ("POWERPNT.EXE /Automation", 64)}, ("PowerPoint.Application", 64), None),
+        ({"PowerPoint.Application": ("wpp.exe /Automation", 32)}, None, ("PowerPoint.Application", 32)),
+        ({"KWPP.Application": ("wpp.exe /Automation", 32), "PowerPoint.Application": ("POWERPNT.EXE", 64)}, ("PowerPoint.Application", 64), ("KWPP.Application", 32)),
+        ({"PowerPoint.Application": ("unknown.exe", 64)}, None, None),
+    ],
+)
+def test_windows_renderer_resolves_actual_com_server(monkeypatch, servers, powerpoint, wps):
+    monkeypatch.setattr(render_check, "_windows_com_server", servers.get)
+    assert render_check._windows_renderer_registration("powerpoint-win") == powerpoint
+    assert render_check._windows_renderer_registration("wps") == wps
+
+
+def test_wps_render_uses_resolved_progid_and_registry_view(monkeypatch, tmp_path):
+    monkeypatch.setattr(render_check, "_windows_com_server", {"PowerPoint.Application": ("wpp.exe /Automation", 32)}.get)
+    calls = []
+    monkeypatch.setattr(render_check, "_windows_com_to_pdf", lambda *args: calls.append(args))
+    pptx, pdf = tmp_path / "in.pptx", tmp_path / "out.pdf"
+    render_check.pptx_to_pdf("wps", pptx, pdf, tmp_path / "profile")
+    assert calls == [("PowerPoint.Application", pptx, pdf, 32)]

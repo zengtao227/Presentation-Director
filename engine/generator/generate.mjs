@@ -6,9 +6,6 @@ import pptxgen from "pptxgenjs";
 
 const W = 13.333;
 const H = 7.5;
-const M = 0.6;
-const BODY_W = W - 2 * M;
-
 const hex = (c) => c.replace(/^#/, "").toUpperCase();
 
 function mix(a, b, t) {
@@ -17,70 +14,172 @@ function mix(a, b, t) {
   return pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
-function palette(theme) {
-  const bg = hex(theme.background);
-  const text = hex(theme.text);
+function luminance(c) {
+  return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+}
+function contrast(a, b) {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+function onColor(bg) { return contrast(bg, "FFFFFF") >= contrast(bg, "0F172A") ? "FFFFFF" : "0F172A"; }
+function readableAccent(accent, bg, text) { return contrast(accent, bg) >= 4.5 ? accent : text; }
+
+// A contract is resolved by the confirmation engine, not supplied by the deck author.
+// Standalone legacy deck-spec files still use their original theme.
+function palette(theme, design = {}) {
+  const bg = hex(theme.background), text = hex(theme.text);
+  const m = design.margin ?? .65;
   return {
-    bg,
-    text,
-    accent: hex(theme.accent),
-    accent2: hex(theme.accent2),
-    muted: mix(text, bg, 0.45),
-    card: mix(bg, text, 0.06),
-    line: mix(bg, text, 0.15),
-    font: theme.font_face,
+    bg, text, accent: hex(theme.accent), accent2: hex(theme.accent2),
+    muted: mix(text, bg, .32),
+    card: design.card ? hex(design.card) : mix(bg, text, .06),
+    line: design.line ? hex(design.line) : mix(bg, text, .15),
+    font: design.font_body ?? theme.font_face,
+    display: design.font_display ?? theme.font_face,
+    cjk: design.font_cjk,
+    m, width: W - 2 * m, gap: design.gap ?? .34, pad: design.padding ?? .32,
+    title: design.title_size ?? 30, hero: design.hero_size ?? 44,
+    body: design.body_size ?? 23, column: design.column_size ?? 20,
+    shape: design.card_shape ?? "rect", cardStyle: design.card_style ?? "filled",
+    align: design.cover_align ?? "left", decoration: design.decoration ?? "bar",
   };
 }
 
-function base(pres, c, lang) {
-  return { fontFace: c.font, color: c.text, lang };
-}
+function base(c, lang) { return { fontFace: c.font, color: c.text, lang }; }
 
+function panel(slide, c, x, y, w, h) {
+  const outline = c.cardStyle === "outline";
+  slide.addShape(c.shape, { x, y, w, h, rectRadius: .12,
+    fill: { color: c.card }, line: { color: outline ? c.line : c.card, width: outline ? 1 : 0 } });
+}
+function rule(slide, x, y, w, h, color) {
+  slide.addShape("rect", { x, y, w, h, fill: { color }, line: { color, width: 0 } });
+}
 function addTitle(slide, s, c, t) {
-  slide.addText(s.title, { ...t, x: M, y: 0.4, w: BODY_W, h: 0.9, fontSize: 28, bold: true, valign: "bottom", margin: 0 });
-  slide.addShape("rect", { x: M, y: 1.38, w: 0.8, h: 0.06, fill: { color: c.accent }, line: { color: c.accent } });
+  const size = Math.min(c.title, s.title.length > 40 ? 27 : c.title);
+  slide.addText(s.title, { ...t, fontFace: c.display, x: c.m, y: .36, w: c.width, h: 1.05,
+    fontSize: size, bold: true, valign: "middle", margin: 0 });
+  const wide = ["grid", "rule"].includes(c.decoration);
+  rule(slide, c.m, 1.49, wide ? c.width : .94, wide ? .018 : .06, wide ? c.line : c.accent);
+  if (wide) rule(slide, c.m, 1.49, .72, .045, c.accent);
 }
-
 function addFooter(slide, deckTitle, n, total, c, t) {
-  slide.addText(deckTitle, { ...t, x: M, y: H - 0.5, w: 8, h: 0.3, fontSize: 10, color: c.muted, margin: 0 });
-  slide.addText(`${n} / ${total}`, { ...t, x: W - M - 2, y: H - 0.5, w: 2, h: 0.3, fontSize: 10, color: c.muted, align: "right", margin: 0 });
+  rule(slide, c.m, 6.88, c.width, .012, c.line);
+  slide.addText(deckTitle, { ...t, x: c.m, y: 6.99, w: c.width - 2, h: .31, fontSize: 10, color: c.muted, margin: 0 });
+  slide.addText(`${n} / ${total}`, { ...t, x: W - c.m - 1.7, y: 6.99, w: 1.7, h: .31, fontSize: 10, color: c.muted, align: "right", margin: 0 });
 }
-
 function addTakeaway(slide, text, y, c, t) {
   if (!text) return;
-  slide.addShape("rect", { x: M, y, w: BODY_W, h: 0.6, fill: { color: c.card }, line: { color: c.card } });
-  slide.addShape("rect", { x: M, y, w: 0.08, h: 0.6, fill: { color: c.accent }, line: { color: c.accent } });
-  slide.addText(text, { ...t, x: M + 0.3, y, w: BODY_W - 0.4, h: 0.6, fontSize: 16, bold: true, valign: "middle", margin: 0 });
+  panel(slide, c, c.m, y, c.width, .68);
+  rule(slide, c.m, y, .07, .68, c.accent);
+  slide.addText(text, { ...t, x: c.m + .26, y: y + .035, w: c.width - .48, h: .61,
+    fontSize: 16, bold: true, valign: "middle", margin: 0 });
+}
+function bulletRuns(items, fontSize, t, spaceAfter = 10) {
+  return items.map((text, i) => ({ text, options: { ...t, fontSize,
+    bullet: { indent: 18 }, paraSpaceAfter: i === items.length - 1 ? 0 : spaceAfter, breakLine: true } }));
+}
+function textUnits(text) {
+  return [...text].reduce((n, ch) => n + (ch.codePointAt(0) >= 0x2e80 ? 1 : .56), 0);
+}
+function lineCapacity(font, width) { return Math.max(1, (width * 72 - 20) / font); }
+function lines(text, font, width) {
+  return Math.max(1, Math.ceil(textUnits(text) / lineCapacity(font, width)));
+}
+function orphanedCjk(text, font, width) {
+  if (!/[\u3400-\u9fff]/u.test(text)) return false;
+  const capacity = lineCapacity(font, width), units = textUnits(text);
+  return units > capacity && units - (Math.ceil(units / capacity) - 1) * capacity <= 2;
 }
 
-function bulletRuns(items, fontSize, t, spaceAfter = 10) {
-  return items.map((text) => ({ text, options: { ...t, fontSize, bullet: { indent: 18 }, paraSpaceAfter: spaceAfter, breakLine: true } }));
+function listSpacing(items, font, width, height) {
+  const textH = items.reduce((n, item) => n + lines(item, font, width) * font * 1.22, 0);
+  return Math.max(3, Math.min(20, (height * 72 - textH) / Math.max(1, items.length - 1) * .6));
 }
 
 const layouts = {
   cover(slide, s, c, t) {
-    slide.addShape("rect", { x: 0, y: 0, w: 0.35, h: H, fill: { color: c.accent }, line: { color: c.accent } });
-    slide.addText(s.title, { ...t, x: 1.0, y: 2.2, w: 11.3, h: 1.5, fontSize: 40, bold: true, valign: "bottom", margin: 0 });
-    if (s.subtitle) slide.addText(s.subtitle, { ...t, x: 1.0, y: 3.85, w: 11.3, h: 0.7, fontSize: 20, color: c.muted, margin: 0 });
-    if (s.footnote) slide.addText(s.footnote, { ...t, x: 1.0, y: 6.3, w: 11.3, h: 0.4, fontSize: 12, color: c.muted, margin: 0 });
+    const centered = c.align === "center";
+    const x = centered ? c.m + .3 : c.m + .28;
+    const w = centered ? c.width - .6 : c.width - .55;
+    // Native shapes only: no external image, font package or renderer-dependent effect.
+    if (c.decoration === "grid") {
+      for (let i = 0; i < 6; i++) rule(slide, W - c.m - .12 - i * .43, .6, .012, 1.65, c.line);
+      for (let i = 0; i < 5; i++) rule(slide, W - c.m - 2.3, .6 + i * .4, 2.18, .012, c.line);
+      rule(slide, c.m, .68, 1.2, .075, c.accent);
+    } else if (c.decoration === "frame") {
+      slide.addShape("roundRect", { x: c.m, y: .55, w: c.width, h: 6.35, fill: { color: c.bg, transparency: 100 }, line: { color: c.line, width: 1.2 } });
+      rule(slide, W / 2 - .55, 1.32, 1.1, .065, c.accent);
+    } else if (c.decoration === "hero") {
+      rule(slide, c.m, .7, c.width, .04, c.line);
+      rule(slide, centered ? W / 2 - .65 : x, 1.35, 1.3, .08, c.accent);
+    } else if (c.decoration === "rule") {
+      rule(slide, c.m, .68, c.width, .035, c.line);
+      rule(slide, c.m, 6.82, c.width, .025, c.line);
+    } else {
+      rule(slide, 0, 0, .35, H, c.accent);
+      rule(slide, x, 1.35, 1.2, .065, c.accent);
+    }
+    slide.addText(s.title, { ...t, fontFace: c.display, x, y: 2.05, w, h: 1.65,
+      fontSize: s.title.length > 35 ? Math.min(c.hero, 38) : c.hero, bold: true,
+      align: c.align, valign: "middle", margin: 0 });
+    if (s.subtitle) slide.addText(s.subtitle, { ...t, x, y: 3.87, w, h: 1.02, fontSize: 21,
+      color: c.muted, align: c.align, valign: "top", margin: 0 });
+    if (s.footnote) slide.addText(s.footnote, { ...t, x, y: 6.25, w, h: .4, fontSize: 12,
+      color: c.muted, align: c.align, margin: 0 });
   },
 
   bullets(slide, s, c, t) {
     addTitle(slide, s, c, t);
-    slide.addText(bulletRuns(s.bullets, 24, t, 20), { x: M + 0.1, y: 1.9, w: BODY_W - 0.2, h: 4.8, valign: "top", margin: 0 });
+    const x = c.m + .1, y = 1.85, w = c.width - .2, h = 4.82;
+    slide.addText(bulletRuns(s.bullets, c.body, t, listSpacing(s.bullets, c.body, w, h)),
+      { x, y, w, h, valign: "middle", margin: 0 });
   },
 
   two_column(slide, s, c, t) {
     addTitle(slide, s, c, t);
-    const colW = (BODY_W - 0.35) / 2;
-    // Card height follows the longer column so short lists do not sit in a mostly empty box.
-    const rows = Math.max(s.left.bullets.length, s.right.bullets.length);
-    const cardH = Math.min(1.35 + rows * 0.62, 4.8);
-    [s.left, s.right].forEach((col, i) => {
-      const x = M + i * (colW + 0.35);
-      slide.addShape("rect", { x, y: 1.8, w: colW, h: cardH, fill: { color: c.card }, line: { color: c.card } });
-      slide.addText(col.heading, { ...t, x: x + 0.35, y: 2.0, w: colW - 0.7, h: 0.6, fontSize: 20, bold: true, color: i === 0 ? c.accent : c.accent2, margin: 0 });
-      slide.addText(bulletRuns(col.bullets, 18, t, 12), { x: x + 0.35, y: 2.75, w: colW - 0.7, h: cardH - 1.15, valign: "top", margin: 0 });
+    const colW = (c.width - c.gap) / 2, regionY = 1.82, regionH = 4.84;
+    const cols = [s.left, s.right], textW = colW - 2 * c.pad;
+    // Keep both columns consistent. Reduce at most two points for orphaned CJK
+    // lines or dense content, then use slightly tighter vertical spacing if needed.
+    let font = c.column, spacing = 9, vpad = c.pad;
+    const measure = () => {
+      const headingFont = font + 2;
+      const headingH = Math.max(.42, ...cols.map(col => lines(col.heading, headingFont, textW) * headingFont * 1.32 / 72 + .06));
+      const listH = Math.max(...cols.map(col =>
+        (col.bullets.reduce((n, item) => n + lines(item, font, textW) * font * 1.32, 0)
+          + (col.bullets.length - 1) * spacing) / 72 + .16));
+      return { headingFont, headingH, listH, groupH: .14 + headingH + .25 + listH };
+    };
+    let metrics = measure();
+    while (font > c.column - 2 && (metrics.groupH + 2 * vpad > regionH ||
+      cols.some(col => col.bullets.some(item => orphanedCjk(item, font, textW))))) {
+      font--;
+      metrics = measure();
+    }
+    if (metrics.groupH + 2 * vpad > regionH) {
+      spacing = 6;
+      vpad = Math.min(vpad, .24);
+      metrics = measure();
+    }
+    const { headingFont, headingH, listH, groupH } = metrics;
+    const h = Math.min(regionH, Math.max(regionH * .60, groupH + 2 * vpad));
+    const y = regionY + (regionH - h) / 2;
+    const inset = Math.max(vpad, (h - groupH) / 2);
+    cols.forEach((col, i) => {
+      const x = c.m + i * (colW + c.gap), accent = i === 0 ? c.accent : c.accent2;
+      panel(slide, c, x, y, colW, h);
+      const headingColor = readableAccent(accent, c.card, c.text);
+      rule(slide, x + c.pad, y + inset, .54, .055, accent);
+      const headingY = y + inset + .14;
+      slide.addText(col.heading, { ...t, fontFace: c.display, x: x + c.pad, y: headingY,
+        w: textW, h: headingH, fontSize: headingFont, bold: true, color: headingColor, valign: "top", margin: 0 });
+      const listY = headingY + headingH + .25;
+      // Keep the editable text box inside the card; overly long content is rejected by rendered checks.
+      slide.addText(bulletRuns(col.bullets, font, t, spacing),
+        { x: x + c.pad, y: listY, w: textW, h: Math.max(.25, Math.min(listH, y + h - vpad - listY)), valign: "top", margin: 0 });
     });
   },
 
@@ -92,8 +191,8 @@ const layouts = {
     const fmt = ch.unit ? `0"${ch.unit.replace(/"/g, "")}"` : "General";
     const colors = [c.accent, c.accent2, c.muted, c.line];
     const opts = {
-      x: M, y: 1.7, w: BODY_W, h: s.takeaway ? 4.45 : 5.1,
-      chartColors: ch.type === "pie" ? [c.accent, c.accent2, c.muted, c.line, mix(c.accent, c.bg, 0.5), mix(c.accent2, c.bg, 0.5)] : colors,
+      x: c.m, y: 1.72, w: c.width, h: s.takeaway ? 4.20 : 4.95,
+      chartColors: ch.type === "pie" ? [c.accent, c.accent2, c.muted, c.line, mix(c.accent, c.bg, .5), mix(c.accent2, c.bg, .5)] : colors,
       showLegend: ch.type === "pie" || ch.series.length > 1,
       legendPos: ch.type === "pie" ? "r" : "b",
       legendFontFace: c.font, legendFontSize: 14, legendColor: c.text,
@@ -101,35 +200,39 @@ const layouts = {
       dataLabelFontFace: c.font, dataLabelFontSize: 12, dataLabelColor: c.text, dataLabelFormatCode: fmt,
       catAxisLabelFontFace: c.font, catAxisLabelFontSize: 14, catAxisLabelColor: c.text,
       valAxisLabelFontFace: c.font, valAxisLabelFontSize: 12, valAxisLabelColor: c.muted, valAxisLabelFormatCode: fmt,
-      valGridLine: { color: c.line, size: 0.5 }, catGridLine: { style: "none" },
+      valGridLine: { color: c.line, size: .5 }, catGridLine: { style: "none" },
       barGrouping: "clustered", barGapWidthPct: 60,
       lineDataSymbol: "circle", lineDataSymbolSize: 8, lineSize: 3,
     };
     slide.addChart(type, data, opts);
-    addTakeaway(slide, s.takeaway, 6.3, c, t);
+    addTakeaway(slide, s.takeaway, 6.02, c, t);
   },
 
   table(slide, s, c, t) {
     addTitle(slide, s, c, t);
     const tb = s.table;
-    const head = tb.header.map((h) => ({ text: h, options: { ...t, bold: true, color: "FFFFFF", fill: { color: c.accent } } }));
-    const body = tb.rows.map((row, r) => row.map((cell) => ({ text: cell, options: { ...t, fill: { color: r % 2 === 0 ? c.bg : c.card } } })));
-    const rowH = 0.55;
-    slide.addTable([head, ...body], {
-      x: M, y: 1.8, w: BODY_W, rowH, fontSize: 15, valign: "middle", margin: [0, 0.12, 0, 0.12],
-      border: { type: "solid", pt: 0.5, color: c.line }, autoPage: false,
-    });
-    const y = Math.min(1.8 + rowH * (tb.rows.length + 1) + 0.35, 6.3);
-    addTakeaway(slide, s.takeaway, y, c, t);
+    const head = tb.header.map(h => ({ text: h, options: { ...t, bold: true, color: onColor(c.accent), fill: { color: c.accent } } }));
+    const body = tb.rows.map((row, r) => row.map(cell => ({ text: cell, options: { ...t, fill: { color: r % 2 === 0 ? c.bg : c.card } } })));
+    const region = s.takeaway ? 4.05 : 4.78;
+    const rowH = Math.min(.92, region / (tb.rows.length + 1));
+    const y = 1.82 + Math.max(0, (region - rowH * (tb.rows.length + 1)) / 2);
+    slide.addTable([head, ...body], { x: c.m, y, w: c.width, h: rowH * (tb.rows.length + 1), rowH, fontSize: tb.header.length >= 5 ? 14 : 17,
+      fontFace: c.font, valign: "middle", margin: [0, .12, 0, .12],
+      border: { type: "solid", pt: .5, color: c.line }, autoPage: false });
+    addTakeaway(slide, s.takeaway, 6.02, c, t);
   },
 
   closing(slide, s, c, t) {
     addTitle(slide, s, c, t);
+    const rowH = Math.min(1.25, 4.78 / s.items.length), y0 = 1.84 + (4.78 - rowH * s.items.length) / 2;
     s.items.forEach((item, i) => {
-      const y = 2.0 + i * 0.95;
-      slide.addShape("ellipse", { x: M + 0.1, y, w: 0.6, h: 0.6, fill: { color: c.accent }, line: { color: c.accent } });
-      slide.addText(String(i + 1), { ...t, x: M + 0.1, y, w: 0.6, h: 0.6, fontSize: 18, bold: true, color: "FFFFFF", align: "center", valign: "middle", margin: 0 });
-      slide.addText(item, { ...t, x: M + 1.0, y, w: BODY_W - 1.0, h: 0.6, fontSize: 22, valign: "middle", margin: 0 });
+      const y = y0 + i * rowH, iconY = y + (rowH - .54) / 2;
+      slide.addShape(c.shape === "rect" ? "rect" : "ellipse", { x: c.m + .1, y: iconY, w: .54, h: .54, fill: { color: c.accent }, line: { color: c.accent } });
+      slide.addText(String(i + 1), { ...t, x: c.m + .1, y: iconY, w: .54, h: .54, fontSize: 17,
+        bold: true, color: onColor(c.accent), align: "center", valign: "middle", margin: 0 });
+      slide.addText(item, { ...t, x: c.m + .92, y: y + .06, w: c.width - .92, h: rowH - .12,
+        fontSize: c.body, valign: "middle", margin: 0 });
+      if (i < s.items.length - 1) rule(slide, c.m + .92, y + rowH - .025, c.width - .92, .012, c.line);
     });
   },
 };
@@ -158,7 +261,7 @@ function singleLevelCategories(chartXml) {
   );
 }
 
-async function repairChartWorkbooks(pptxBuffer, firstColumnLabel) {
+async function repairChartWorkbooks(pptxBuffer, firstColumnLabel, cjk) {
   const pptx = await JSZip.loadAsync(pptxBuffer);
   for (const chartName of Object.keys(pptx.files).filter((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n))) {
     const xml = await pptx.file(chartName).async("string");
@@ -198,16 +301,24 @@ async function repairChartWorkbooks(pptxBuffer, firstColumnLabel) {
     }
     pptx.file(name, await book.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
   }
+  // PptxGenJS uses the same fontFace for Latin and East Asian runs. Assign the
+  // contract's separately resolved East Asian family in the generated OOXML.
+  if (cjk) {
+    for (const name of Object.keys(pptx.files).filter(n => /^ppt\/(slides\/slide\d+|charts\/chart\d+)\.xml$/.test(n))) {
+      const xml = await pptx.file(name).async("string");
+      pptx.file(name, xml.replace(/(<a:ea typeface=")[^"]*(")/g, `$1${cjk}$2`));
+    }
+  }
   return pptx.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-export async function build(spec, outPath) {
+export async function build(spec, outPath, design) {
   const pres = new pptxgen();
   pres.layout = "LAYOUT_WIDE";
   pres.title = spec.title;
   pres.lang = spec.language;
-  const c = palette(spec.theme);
-  const t = base(pres, c, spec.language);
+  const c = palette(spec.theme, design);
+  const t = base(c, spec.language);
   const total = spec.slides.length;
   spec.slides.forEach((s, i) => {
     const slide = pres.addSlide();
@@ -218,15 +329,15 @@ export async function build(spec, outPath) {
   });
   const raw = await pres.write({ outputType: "nodebuffer", compression: true });
   const label = spec.language.toLowerCase().startsWith("zh") ? "分类" : "Category";
-  writeFileSync(outPath, await repairChartWorkbooks(raw, label));
+  writeFileSync(outPath, await repairChartWorkbooks(raw, label, c.cjk));
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("generate.mjs")) {
-  const [specPath, outPath] = process.argv.slice(2);
+  const [specPath, outPath, designPath] = process.argv.slice(2);
   if (!specPath || !outPath) {
     console.error("usage: node generate.mjs <spec.json> <out.pptx>");
     process.exit(64);
   }
-  await build(JSON.parse(readFileSync(specPath, "utf8")), outPath);
+  await build(JSON.parse(readFileSync(specPath, "utf8")), outPath, designPath ? JSON.parse(readFileSync(designPath, "utf8")) : undefined);
   console.log(outPath);
 }

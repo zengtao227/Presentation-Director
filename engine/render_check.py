@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -83,37 +84,40 @@ MAC_CONTAINERS = {
 }
 
 
-def _windows_progid_exists(progid: str) -> bool:
-    try:
-        import winreg
+def _windows_com_server(progid: str) -> tuple[str, int] | None:
+    """Return the actual COM server command and its registry view (64 or 32)."""
+    import winreg
 
-        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, progid):
-            return True
-    except OSError:
-        return False
+    for bits, view in ((64, winreg.KEY_WOW64_64KEY), (32, winreg.KEY_WOW64_32KEY)):
+        try:
+            access = winreg.KEY_READ | view
+            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, progid + r"\CLSID", 0, access) as key:
+                clsid = winreg.QueryValueEx(key, "")[0]
+            with winreg.OpenKey(
+                winreg.HKEY_CLASSES_ROOT, rf"CLSID\{clsid}\LocalServer32", 0, access
+            ) as key:
+                server = str(winreg.QueryValueEx(key, "")[0])
+            if server:
+                return server, bits
+        except OSError:
+            continue
+    return None
 
 
-def _windows_com_server(progid: str) -> str:
-    """The program that actually answers this COM name ("" if none).
-
-    WPS registers itself under "PowerPoint.Application" too, so the name alone does not mean
-    PowerPoint is installed.
-    """
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, progid + r"\CLSID") as key:
-            clsid = winreg.QueryValueEx(key, "")[0]
-        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
-            try:
-                path = rf"CLSID\{clsid}\LocalServer32"
-                with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, path, 0, winreg.KEY_READ | view) as key:
-                    return str(winreg.QueryValueEx(key, "")[0])
-            except OSError:
-                continue
-    except OSError:
-        pass
-    return ""
+def _windows_renderer_registration(kind: str) -> tuple[str, int] | None:
+    # WPS editions differ: some expose KWPP.Application, others only the
+    # PowerPoint.Application compatibility alias. Resolve the actual executable.
+    progids = ("KWPP.Application", "PowerPoint.Application") if kind == "wps" else ("PowerPoint.Application",)
+    for progid in progids:
+        entry = _windows_com_server(progid)
+        if entry is None:
+            continue
+        server, bits = entry
+        server = server.lower()
+        is_wps = "wpp.exe" in server or ("wps.exe" in server and (progid == "KWPP.Application" or "/wpp" in server))
+        if (kind == "wps" and is_wps) or (kind == "powerpoint-win" and "powerpnt.exe" in server):
+            return progid, bits
+    return None
 
 
 def find_pptx_renderer() -> tuple[str, str] | None:
@@ -129,9 +133,9 @@ def find_pptx_renderer() -> tuple[str, str] | None:
             (
                 "powerpoint-win",
                 "PowerPoint",
-                "powerpnt.exe" in _windows_com_server("PowerPoint.Application").lower(),
+                _windows_renderer_registration("powerpoint-win") is not None,
             ),
-            ("wps", "WPS", _windows_progid_exists("KWPP.Application")),
+            ("wps", "WPS", _windows_renderer_registration("wps") is not None),
         ]
     else:
         options = []
@@ -187,7 +191,7 @@ end timeout"""
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _windows_com_to_pdf(progid: str, pptx: Path, pdf: Path) -> None:
+def _windows_com_to_pdf(progid: str, pptx: Path, pdf: Path, bits: int = 64) -> None:
     # PowerPoint and WPS share the PowerPoint object model; 32 = ppSaveAsPDF.
     script = (
         "$ErrorActionPreference='Stop';"
@@ -196,8 +200,12 @@ def _windows_com_to_pdf(progid: str, pptx: Path, pdf: Path) -> None:
         "try{$p.SaveAs($env:PD_OUT,32)}catch{$p.ExportAsFixedFormat($env:PD_OUT,2)};"
         "$p.Close();if($app.Presentations.Count -eq 0){$app.Quit()}"
     )
+    # Match the COM registry view. A 64-bit Python process otherwise cannot
+    # reliably activate the 32-bit-only WPS compatibility registration.
+    powershell32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "SysWOW64/WindowsPowerShell/v1.0/powershell.exe"
+    powershell = str(powershell32) if bits == 32 and powershell32.is_file() else "powershell"
     subprocess.run(
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
         capture_output=True,
         timeout=300,
         check=False,
@@ -234,10 +242,11 @@ def pptx_to_pdf(kind: str, pptx: Path, pdf: Path, profile_dir: Path) -> None:
         _mac_app_to_pdf("powerpoint", pptx, pdf)
     elif kind == "keynote":
         _mac_app_to_pdf("keynote", pptx, pdf)
-    elif kind == "powerpoint-win":
-        _windows_com_to_pdf("PowerPoint.Application", pptx, pdf)
-    elif kind == "wps":
-        _windows_com_to_pdf("KWPP.Application", pptx, pdf)
+    elif kind in {"powerpoint-win", "wps"}:
+        registration = _windows_renderer_registration(kind)
+        if registration is not None:
+            progid, bits = registration
+            _windows_com_to_pdf(progid, pptx, pdf, bits)
     else:
         soffice = find_soffice()
         if soffice:
@@ -258,13 +267,6 @@ def pdf_to_images(pdf_path: Path, slides_dir: Path, scale: float = 1.5) -> list[
         images.append(image_path)
     pdf.close()
     return images
-
-
-def render_pages(pptx: Path, out_dir: Path, kind: str, profile_dir: Path) -> list[Path]:
-    with tempfile.TemporaryDirectory() as tmp:
-        pdf = Path(tmp) / "deck.pdf"
-        pptx_to_pdf(kind, pptx, pdf, profile_dir)
-        return pdf_to_images(pdf, out_dir / "slides")
 
 
 def contact_sheet(images: list[Path], target: Path, columns: int = 3) -> None:
@@ -290,30 +292,8 @@ def contact_sheet(images: list[Path], target: Path, columns: int = 3) -> None:
     sheet.save(target)
 
 
-def _text_width_em(text: str) -> float:
-    # East Asian characters are about one em wide; Latin letters, digits and spaces about half.
-    return sum(1.0 if ord(ch) >= 0x2E80 else 0.55 for ch in text)
-
-
-def _estimated_text_height_pt(shape: object) -> tuple[float, float]:
-    frame = shape.text_frame  # type: ignore[attr-defined]
-    inner_w = (shape.width - (frame.margin_left or 0) - (frame.margin_right or 0)) / EMU_PER_PT  # type: ignore[attr-defined]
-    inner_h = (shape.height - (frame.margin_top or 0) - (frame.margin_bottom or 0)) / EMU_PER_PT  # type: ignore[attr-defined]
-    total = 0.0
-    for para in frame.paragraphs:
-        sizes = [r.font.size.pt for r in para.runs if r.font.size is not None]
-        size = max(sizes) if sizes else 18.0
-        text = "".join(r.text for r in para.runs)
-        ppr = para._p.pPr
-        indent = 18.0 if ppr is not None and int(ppr.get("marL", "0")) > 0 else 0.0
-        usable = max(inner_w - indent, size)
-        lines = max(1, math.ceil(_text_width_em(text) * size / usable)) if text else 1
-        space_after = para.space_after.pt if para.space_after is not None else 0.0
-        total += lines * size * 1.2 + space_after
-    return total, inner_h
-
-
 def structure_issues(pptx: Path) -> list[str]:
+    """Native object bounds; text fit is checked against the rendered PDF, not estimated."""
     from pptx import Presentation
 
     prs = Presentation(str(pptx))
@@ -324,8 +304,11 @@ def structure_issues(pptx: Path) -> list[str]:
         for shape in slide.shapes:
             if shape.left is None or shape.width is None:
                 continue
+            # PptxGenJS can write a nominal table frame height rather than the total
+            # native row height; use the actual grid for tables.
+            height = sum(row.height for row in shape.table.rows) if shape.has_table else shape.height
             right = shape.left + shape.width
-            bottom = shape.top + shape.height
+            bottom = shape.top + height
             if (
                 shape.left < -tolerance
                 or shape.top < -tolerance
@@ -333,14 +316,90 @@ def structure_issues(pptx: Path) -> list[str]:
                 or bottom > slide_h + tolerance
             ):
                 issues.append(f"第 {index} 页：「{shape.name}」超出页面范围")
-            if not shape.has_text_frame or not shape.text_frame.text.strip():
-                continue
-            needed, available = _estimated_text_height_pt(shape)
-            if needed > available * 1.15:
-                snippet = shape.text_frame.text.strip().splitlines()[0][:20]
-                issues.append(
-                    f"第 {index} 页：文字可能溢出文本框（「{snippet}…」约需 {needed:.0f}pt，框高 {available:.0f}pt）"
-                )
+    return issues
+
+
+def _normalized_text(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(c for c in text if not c.isspace() and c not in "•·\u200b\ufeff")
+
+
+def _text_regions(slide: object):
+    """Visible native text frames and individual table cells in slide EMUs."""
+    for shape in slide.shapes:
+        if shape.has_text_frame and shape.text_frame.text.strip():
+            yield shape.text_frame.text, (shape.left, shape.top, shape.width, shape.height)
+        if shape.has_table:
+            y = shape.top
+            for row in shape.table.rows:
+                x = shape.left
+                for col, cell in zip(shape.table.columns, row.cells, strict=True):
+                    if cell.text.strip():
+                        yield cell.text, (x, y, col.width, row.height)
+                    x += col.width
+                y += row.height
+
+
+def rendered_text_issues(pptx: Path, pdf_path: Path) -> list[str]:
+    """Check that expected editable text survives export and lies in its own region.
+
+    PDFium reports glyph bounds in bottom-left PDF coordinates. Map the PPTX
+    regions to that coordinate system, retaining a small glyph-metric tolerance.
+    Chart labels are not native text frames and are outside this particular check.
+    """
+    import pypdfium2 as pdfium
+    from pptx import Presentation
+
+    prs = Presentation(str(pptx))
+    issues: list[str] = []
+    pdf = pdfium.PdfDocument(str(pdf_path))
+    try:
+        for idx, slide in enumerate(prs.slides):
+            if idx >= len(pdf):
+                break  # page count is checked by the caller
+            page = pdf[idx]
+            textpage = page.get_textpage()
+            try:
+                page_w, page_h = page.get_size()
+                sx, sy = page_w / prs.slide_width, page_h / prs.slide_height
+                chars: list[str] = []
+                boxes: list[tuple[float, float, float, float]] = []
+                for i in range(textpage.count_chars()):
+                    value = _normalized_text(textpage.get_text_range(i, 1))
+                    if not value:
+                        continue
+                    box = textpage.get_charbox(i)
+                    chars.extend(value)
+                    boxes.extend([box] * len(value))
+                rendered = "".join(chars)
+                tolerance = 3.0  # PDF points: glyph overhang, not a layout allowance
+                for raw, (x, y, w, h) in _text_regions(slide):
+                    expected = _normalized_text(raw)
+                    if not expected:
+                        continue
+                    left, top = x * sx, page_h - y * sy
+                    right, bottom = (x + w) * sx, page_h - (y + h) * sy
+                    found = rendered.find(expected)
+                    matched = False
+                    while found >= 0:
+                        glyphs = boxes[found:found + len(expected)]
+                        if all(
+                            l >= left - tolerance and b >= bottom - tolerance
+                            and r <= right + tolerance and t <= top + tolerance
+                            for l, b, r, t in glyphs
+                        ):
+                            matched = True
+                            break
+                        found = rendered.find(expected, found + 1)
+                    if not matched:
+                        snippet = raw.strip().splitlines()[0][:24]
+                        reason = "文字溢出所属区域" if expected in rendered else "渲染后文字缺失或不完整"
+                        issues.append(f"第 {idx + 1} 页：{reason}（「{snippet}」）；请缩短文字或调整版式")
+            finally:
+                textpage.close()
+                page.close()
+    finally:
+        pdf.close()
     return issues
 
 
@@ -353,7 +412,12 @@ def check(pptx: Path, version: str, expected_pages: int, profile_dir: Path) -> C
         report.issues.append("没有找到 PowerPoint、WPS、Keynote 或 LibreOffice，无法逐页出图检查")
     else:
         kind, name = renderer
-        images = render_pages(pptx, out_dir, kind, profile_dir)
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = Path(tmp) / "deck.pdf"
+            pptx_to_pdf(kind, pptx, pdf, profile_dir)
+            images = pdf_to_images(pdf, out_dir / "slides")
+            if pdf.is_file():
+                issues.extend(rendered_text_issues(pptx, pdf))
         sheet = out_dir / "contact-sheet.png"
         contact_sheet(images, sheet)
         report = CheckReport(

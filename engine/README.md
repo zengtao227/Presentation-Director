@@ -6,7 +6,7 @@
 2. `open_confirmation` 打开问询 / 视觉方向 / 确认页（复用 `skills/deck-builder` 的页面与守卫）
 3. `wait_for_confirmation` 等用户在页面点确认（每次最多约 20 秒，未确认就再调用；用户不需要回到对话里报告），`get_status` 随时查看状态
 4. `generate` 按逐页内容（`schemas/deck-spec-v1.schema.json`）和确认页选的格式生成新版本 `Decks/<任务>/vN/final.pptx` 和/或 `final.html`（单文件、离线可放映，用 pakco 主题）；未确认时拒绝
-5. `render_check` 逐页出图并做版面检查：PPTX 用电脑上已有的 PowerPoint / WPS / Keynote（都没有才用 LibreOffice），HTML 用本机的 Edge/Chrome（无界面打印成 PDF，并用页面内置脚本量溢出）；报告写在 `vN/check-report.json`
+5. `render_check` 逐页出图并做版面检查：PPTX 用电脑上已有的 PowerPoint / WPS / Keynote（都没有才用 LibreOffice），HTML 用本机的 Edge/Chrome（无界面打印成 PDF，并用页面内置脚本量溢出）；PPTX 同时核对原生文字和表格单元格在渲染 PDF 中是否完整、是否位于所属区域；报告写在 `vN/check-report.json`
 6. `export` 只导出检查通过的版本
 
 ## 依赖
@@ -43,4 +43,4 @@ python -m engine.cli export <任务> --dest ~/Desktop
 }
 ```
 
-已知：macOS 27 上的 LibreOffice 26.8 会丢失非粗体中文，Mac 上的出图不能用来判断中文版面；页数与结构检查不受影响。
+已知：macOS 27 上的 LibreOffice 26.8 曾出现非粗体中文缺失。文字完整性检查不再把这种结果判为通过；优先使用本机 PowerPoint，并在目标 WPS / LibreOffice 环境验证。
