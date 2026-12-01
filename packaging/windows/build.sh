@@ -36,6 +36,9 @@ REQ="$OUT/requirements-engine.txt"
 (cd "$ROOT" && uv export --frozen --extra engine --no-hashes --no-emit-project --no-dev -o "$REQ" >/dev/null)
 uv pip install --quiet --target "$FILES/python/Lib/site-packages" \
   --python-platform x86_64-pc-windows-msvc --python-version 3.12 --only-binary :all: -r "$REQ"
+# uv generates build-host entrypoint wrappers here. The Windows installer uses
+# the embedded python.exe -m engine.*; these wrappers are not used on Windows.
+rm -rf "$FILES/python/Lib/site-packages/bin"
 
 echo "== Node $NODE_VER"
 fetch "https://nodejs.org/dist/v$NODE_VER/node-v$NODE_VER-win-x64.zip" "node-v$NODE_VER-win-x64.zip"

@@ -169,7 +169,7 @@ class Engine:
             "versions": versions,
         }
 
-    def wait_for_confirmation(self, task: str, timeout_s: float = 45.0) -> dict[str, Any]:
+    def wait_for_confirmation(self, task: str, timeout_s: float = 20.0) -> dict[str, Any]:
         """Block until the user clicks confirm on the page, or until timeout_s passes.
 
         Short waits keep each call under hosts' tool-call time limits; the model simply calls again

@@ -1,6 +1,65 @@
 # Handoff
 
-## 首轮产品化（2026-11-23 起，当前主线）
+## 2026-11-30 — Necto 集成及跨平台产品化（最新主线，12-01 续做入口）
+
+### 产品决策（owner 已确认）
+- Presentation Director 是独立可安装的专业演示产品，复用现有 Skill + Engine + MCP/CLI，不重写生成器。Necto 为首选集成平台之一，同时支持 WorkBuddy、Codex、Claude。
+- 面向普通用户发布经白名单构建的运行包，不分发开发仓库、私人文件、内部交接记录、凭据、未获分发权的专有组件或 Codex 私有运行时。安装包应含必要依赖、Skill、生成引擎、MCP、确认页、许可与第三方声明。
+- 任何产品代码、Skill、Hook、安装/卸载脚本、配置模板和发布产物不得依赖开发者个人路径。采用安装根目录、当前用户目录、显式配置或相对路径动态解析。Necto 安全契约要求的绝对路径应在安装时生成，而非写死。
+- 产品安装目录必须位于模型可写 Workspace 之外；Workspace 仅用于用户资料和结果。保留现有 Host Access、独立 Provider 实例、用户亲自确认、生成守卫、渲染检查和导出守卫。
+- Windows 延续现有 ZIP + Setup.cmd；EXE、macOS PKG 是后续可选分发形式，不作为当前接入的强制前提。未经实机验收不替换官网现行版本。
+
+### 阶段 1 — 路径与 Windows 发布候选（已完成构建及静态验收）
+- 删除 `skills/deck-builder/SKILL.md` 和 `scripts/hooks/claude-presentation-director-prompt.py` 两处硬编码个人路径；后者 guard 与 serve-wait 统一采用动态定位且加引号的 helper。
+- 旧 0.1.0 ZIP（3,224 条目）全文件扫描发现 10 处构建机路径，均在 uv 生成且引擎不使用的 site-packages/bin 启动脚本；`packaging/windows/build.sh` 排除该目录。
+- `engine/__init__.py` 产品引擎版本升级为 0.1.1；保留原 0.1.0 媒体，官网未替换。最终 0.1.1 候选路径：`packaging/windows/out/PresentationDirector-win-x64-0.1.1.zip`。
+- 最终候选（含阶段 2 修改）：3,212 条目，78,482,393 bytes，SHA-256 `170340be7adce5b7221a152972c5b65efc2facfd4a2230b47988527fbd05dfb0`。ZIP CRC、所需文件、指定私人/开发目录排除、全部条目内容的个人路径匹配零、SHA 核对均 PASS；160/160 自动化测试、git diff --check PASS。此检查不等于完整秘密/供应链审计。0.1.1 Windows 干净用户安装回归未运行。
+
+### 阶段 2 — Necto MCP 兼容性（已完成接口验证）
+- Necto 实际源码的安全约束：脚本优先启动，不接受 Python -m 形式；受信任程序不能位于模型可写挂载目录；配置是每实例 owner-private application-mcp.json（Unix 0600、目录 0700），使用现有实例 lifecycle lock；客户端调用时限 30 秒，worker 40 秒。
+- 新增 `engine/mcp_entrypoint.py`，按自身位置解析安装根目录与随包 Node，使用标准脚本启动。 `engine/core.py` 确认轮询默认 45 秒改为 20 秒；同步 `engine/mcp_server.py` 和 `engine/README.md`。没有改变真实用户确认的要求，也没有放宽 Necto 的安全限制。
+- Necto 实际源码 stdio 客户端：初始化、发现七工具、新建合成任务、未确认等待 20.98 秒正常返回、确认前 generate 拒绝、关闭会话，均 PASS。
+- 七工具：start_task、open_confirmation、wait_for_confirmation、get_status、generate、render_check、export。
+
+### 阶段 3 — owner Mac 安装态与真实 Necto 连通（已完成连接；未完成完整业务验收）
+- 在当前用户的 macOS Application Support/PresentationDirector 建立私有开发验证安装，使用白名单运行文件、独立 Python venv（锁定 engine 依赖）及本地 Node 22.23.3；离线缓存缺失导致首次依赖安装失败，按锁定依赖在线安装后成功。此为开发验证安装，不是可发布或完全自包含的 macOS 安装包。
+- 使用实际已安装的 Necto adapter 验证 Runtime、safeExecutable 及当前 ChatGPT/default 实例；原配置不存在，使用现有 lifecycle lock 排他创建私有 MCP 配置，并读回 server 名。没有改其他 Provider、Necto 扩展版本或 Host Access 权限。
+- 真实 Necto application_mcp 工具：list_servers 找到 presentation-director，open 返回七工具，start_task 成功，get_status 返回 confirmed=false / ready_to_generate=false / versions=[]，close=true。测试任务仅验证连通，未打开真实用户确认页面、未生成或导出演示。
+- 11-30 后续当前对话再次真实 list_servers 返回 presentation-director；因此不能把上一轮助手未调用工具就声称无法调用，解释为插件不支持或连接失败。问题是 AI 路由/执行体验未通过，需列为 P0，而不是要求用户换对话、重复粘贴 Prompt。尚无证据表明需要修改 Necto 核心架构。
+
+### P0 — 自然语言直接调用与交互体验（owner 2026-11-30 明确要求，次日先做）
+用户应当只说「使用 Presentation Director，帮我做一份介绍 Necto 的演示文稿」，或自然表达制作 PPT 的意图；不应要求用户事先填写页数、语言、受众、风格、复杂提示词或手动复制到其他客户端。已明确的信息应作为初始值，剩余选项通过 Director 现有确认页面由用户选择。不能让模型替用户确认。
+
+验收顺序：
+1. 在 Necto 同一真实对话输入自然语言短请求，直接 discovery/list → open → start_task（传用户原话，已有资料路径如实传入）→ open_confirmation；用户看到真实可操作的确认页。不要求重新叙述已经提供的需求。
+2. 用户选择语言、受众、页数、输出格式、研究/视觉方向等适用选项并亲自确认；wait_for_confirmation 在调用时限内返回，保持同一 MCP 会话，自动继续。禁止模型代点确认、跳过门禁或将未确认视作确认。
+3. 用用户选择的设置与实际资料生成、渲染、检查及必要修复；export 只输出检查通过的版本。验收 PPTX 原生可编辑、页数匹配、中文显示正常、逐页图和总览完整；按实际视觉质量检查文字溢出、遮挡、层级与风格，不以结构检查代替视觉审阅。
+4. 真实业务测试题：介绍 Necto 核心功能与产品价值，8 页、可编辑 PPTX、渲染及质量检查。另用不预设页数/语言/受众的最短请求测试选项交互。记录用户点击信号、逐步工具回执、耗时、文件及渲染证据；不得人为制造确认信号冒充真实用户。
+5. 若 AI 未自动发现/调用，先复现并审查当前宿主的实际工具发现、Skill 暴露与路由；复用 engine/host-skill/SKILL.md 与 MCP instructions/现有 Necto Apps 机制，只有证据证明存在缺口时才做最小改动。不引入独立的重复生成流程，不把自定义长 Prompt 当成产品解决方案。
+
+### 后续开发和发布验收（按顺序）
+| 工作项 | 状态 |
+|---|---|
+| 去除个人路径及 Windows 构建路径残留 | PASS（上述源与候选范围） |
+| Windows 0.1.1 构建、静态审计、160 项测试 | PASS |
+| Necto stdio 兼容、Mac 本机实际发现及任务状态 | PASS |
+| P0 自然语言 → 真实选择页 → 用户确认 → 生成 → 渲染 → 导出 | OPEN，优先 |
+| 真实 Mac 视觉 QA、中文渲染和大 deck MCP 时限 | OPEN；旧 LibreOffice 中文非粗体缺失问题需复核；优先现有 PowerPoint/Keynote |
+| macOS 可重复构建安装包及用户级自动注册/卸载 | OPEN；不能依赖 owner 开发环境、Codex 私有 runtime 或开发目录 |
+| Windows 新版干净用户安装回归及 Necto 自动接入/卸载 | OPEN；保留 WorkBuddy/Codex/Claude 的兼容性；现有试用机操作边界须遵守 |
+| Necto Apps 界面展示/自动发现 | OPEN；先验证短请求和真实缺口；未实现的 UI 不得标为可用 |
+| 官网新版本发布 | BLOCKED，需通过目标环境验收、发布包审计和回滚准备 |
+
+安装器注册须复用 Necto 已验证实例配置契约及锁，保留其他 Server、拒绝冲突、卸载只清理自己的条目和程序，保留用户演示文件；不自动授予 Host Access。不强制用户预装 Codex。关注已知 pptxgenjs image-size 依赖警告以及第三方许可范围，正式发布前核对。
+
+### 当前工作树与续做
+- 11-30 的未提交修改：engine/README.md、engine/__init__.py、engine/core.py、engine/mcp_server.py、packaging/windows/build.sh、scripts/hooks/claude-presentation-director-prompt.py、skills/deck-builder/SKILL.md；新增 engine/mcp_entrypoint.py。本交接更新同样未提交。
+- 无正在执行的构建、MCP 会话或自动任务；未发布网站、未提交/推送代码。先核对 git status 与本节证据，不重复已完成的构建工作；如修改候选代码，旧包 PASS 不自动覆盖新版本。
+- 次日第一步：在当前 Necto ChatGPT 对话使用上述 P0 短请求，实际调用已注册 Server 并打开确认页，让 owner 选择。成功后再继续完整生成和产品化。保留 11-23 工作计划的 W8 试用者验收与历史 PlanV1 独立工作流。
+
+---
+
+## 首轮产品化（2026-11-23 起，历史基线）
 
 ### Completed
 - 方案审查与 Codex 复审完成，结论见 `docs/distribution/2026-11-23-engine-plan-review-brief.md` 第 7 节。

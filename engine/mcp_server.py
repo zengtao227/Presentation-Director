@@ -65,7 +65,7 @@ def open_confirmation(task: str) -> dict[str, Any]:
 
 @server.tool()
 async def wait_for_confirmation(task: str) -> dict[str, Any]:
-    """等待用户在确认页点「确认」，最多约 45 秒；still_waiting 为 true 时请再次调用，直到用户确认。"""
+    """等待用户在确认页点「确认」，最多约 20 秒；still_waiting 为 true 时请再次调用，直到用户确认。"""
     with quiet():
         return await anyio.to_thread.run_sync(engine().wait_for_confirmation, task)
 

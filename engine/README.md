@@ -4,7 +4,7 @@
 
 1. `start_task` 新建任务（默认 PPTX、不用 AI 生图）
 2. `open_confirmation` 打开问询 / 视觉方向 / 确认页（复用 `skills/deck-builder` 的页面与守卫）
-3. `wait_for_confirmation` 等用户在页面点确认（每次最多约 45 秒，未确认就再调用；用户不需要回到对话里报告），`get_status` 随时查看状态
+3. `wait_for_confirmation` 等用户在页面点确认（每次最多约 20 秒，未确认就再调用；用户不需要回到对话里报告），`get_status` 随时查看状态
 4. `generate` 按逐页内容（`schemas/deck-spec-v1.schema.json`）和确认页选的格式生成新版本 `Decks/<任务>/vN/final.pptx` 和/或 `final.html`（单文件、离线可放映，用 pakco 主题）；未确认时拒绝
 5. `render_check` 逐页出图并做版面检查：PPTX 用电脑上已有的 PowerPoint / WPS / Keynote（都没有才用 LibreOffice），HTML 用本机的 Edge/Chrome（无界面打印成 PDF，并用页面内置脚本量溢出）；报告写在 `vN/check-report.json`
 6. `export` 只导出检查通过的版本
