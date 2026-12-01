@@ -23,11 +23,14 @@ presentation-director-confirm-lock = "presentation_director_contracts.interactiv
 workflow = [
   "playwright==1.62.0",
 ]
+# The engine ships with Python 3.12 (Windows package and macOS install). Pillow 13, which
+# fixes the open security advisories, needs Python 3.11+, so the engine extra is not offered
+# on 3.10; the contract wheel itself keeps supporting 3.10.
 engine = [
-  "mcp==2.3.0",
-  "pillow==12.3.0",
-  "pypdfium2==5.15.2",
-  "python-pptx==1.0.2",
+  "mcp==2.3.0; python_version >= '3.11'",
+  "pillow==13.0.0; python_version >= '3.11'",
+  "pypdfium2==5.15.2; python_version >= '3.11'",
+  "python-pptx==1.0.2; python_version >= '3.11'",
 ]
 dev = [
   "hatchling>=1.27,<2",

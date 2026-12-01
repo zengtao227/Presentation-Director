@@ -12,5 +12,9 @@
   },
   "devDependencies": {
     "@marp-team/marp-cli": "^4.2.3"
+  },
+  "overrides": {
+    "puppeteer-core": "25.19.0",
+    "katex": "0.18.2"
   }
 }
