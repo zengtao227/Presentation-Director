@@ -4632,24 +4632,6 @@ def render_visual_inspiration(task_dir: Path) -> str:
         render_visual_candidate_card(candidate, current_key == candidate.key, ui_language, show_html_fields)
         for candidate in candidates
     ]
-    html_deck_picker_html: str = ""
-    if show_html_fields:
-        picker_label: str = {"zh": "打开 HTML deck 风格选择器", "de": "HTML-Deck-Stilauswahl öffnen"}.get(
-            ui_language,
-            "Open HTML deck style picker",
-        )
-        picker_help: str = {
-            "zh": "可在新标签页浏览内置 HTML deck 的主题、模板和动效预览；回到本页选择最接近的方向后继续确认。",
-            "de": "Öffnet die integrierte HTML-Deck-Vorschau in einem neuen Tab; wählen Sie danach hier die nächste visuelle Richtung.",
-        }.get(
-            ui_language,
-            "Browse built-in HTML deck themes, templates, and motion previews in a new tab; return here and choose the closest visual direction.",
-        )
-        html_deck_picker_html = f"""<section class="section">
-  <h2>HTML Deck 主题</h2>
-  <p>{html.escape(picker_help)}</p>
-  <a class="button secondary" href="{HTML_DECK_ROUTE_PREFIX}templates/style-picker.html" target="_blank" rel="noopener">{html.escape(picker_label)}</a>
-</section>"""
     body: str = f"""<div class="topline">{html.escape(t(ui_language, "visual_gate"))}</div>
 <h1>{html.escape(t(ui_language, "visual_title"))}</h1>
 <p>{html.escape(t(ui_language, "visual_intro"))}</p>
@@ -4657,7 +4639,6 @@ def render_visual_inspiration(task_dir: Path) -> str:
   <h2>{html.escape(t(ui_language, "current_topic"))}</h2>
   <p><strong>{html.escape(topic)}</strong></p>
 </section>
-{html_deck_picker_html}
 {render_figma_source_packet_panel(figma_packet, ui_language)}
 <form method="post" action="/api/visual-inspiration">
   {director_token_input(task_dir)}
