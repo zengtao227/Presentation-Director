@@ -1,0 +1,240 @@
+{
+  "spec_version": "1",
+  "title": "Necto｜让 AI 走进真实工作",
+  "language": "zh-CN",
+  "theme": {
+    "background": "#0b1024",
+    "text": "#e2e8f0",
+    "accent": "#7dd3fc",
+    "accent2": "#c084fc",
+    "font_face": "Microsoft YaHei"
+  },
+  "slides": [
+    {
+      "notes": "本稿根据此前提供的产品介绍与已知工作流程整理，不使用外部资料。",
+      "layout": "cover",
+      "title": "Necto",
+      "subtitle": "让 AI 从对话走向真实工作",
+      "footnote": "产品价值与技术机制 · 教学与研究交流"
+    },
+    {
+      "notes": "",
+      "layout": "comparison",
+      "title": "从回答问题，到完成任务",
+      "before": {
+        "heading": "传统对话工作流",
+        "bullets": [
+          "反复复制页面与文件内容",
+          "在多个应用之间手动切换",
+          "自行执行建议并核对结果"
+        ]
+      },
+      "after": {
+        "heading": "Necto 协作工作流",
+        "bullets": [
+          "读取用户授权的上下文",
+          "连接已有网页与本机工具",
+          "执行任务并验证实际结果"
+        ]
+      }
+    },
+    {
+      "notes": "",
+      "layout": "bento",
+      "title": "一个入口，连接三类工作能力",
+      "cards": [
+        {
+          "heading": "网页协作",
+          "description": "通过浏览器侧边栏读取页面、整理资料并辅助操作。",
+          "icon": "browser",
+          "featured": true
+        },
+        {
+          "heading": "项目开发",
+          "description": "在授权工作区阅读代码、编辑文件、执行测试。",
+          "icon": "code",
+          "featured": false
+        },
+        {
+          "heading": "本机工具",
+          "description": "连接用户配置的应用工具，生成和处理实际文件。",
+          "icon": "workflow",
+          "featured": false
+        }
+      ]
+    },
+    {
+      "notes": "概念层级示意，不代表精确网络拓扑或协议调用顺序。",
+      "layout": "architecture",
+      "title": "系统机制：对话、工具与本机协同",
+      "arrangement": "layered",
+      "nodes": [
+        {
+          "id": "panel",
+          "label": "浏览器 Side Panel",
+          "group": "交互层"
+        },
+        {
+          "id": "provider",
+          "label": "AI 服务",
+          "group": "推理与工具"
+        },
+        {
+          "id": "browser",
+          "label": "Browser MCP",
+          "group": "推理与工具"
+        },
+        {
+          "id": "workspace",
+          "label": "授权工作区",
+          "group": "执行资源"
+        },
+        {
+          "id": "companion",
+          "label": "本机 Companion",
+          "group": "执行资源"
+        }
+      ],
+      "edges": [
+        {
+          "source": "panel",
+          "target": "provider"
+        },
+        {
+          "source": "provider",
+          "target": "browser"
+        },
+        {
+          "source": "provider",
+          "target": "workspace"
+        },
+        {
+          "source": "browser",
+          "target": "companion"
+        }
+      ],
+      "center": null
+    },
+    {
+      "notes": "",
+      "layout": "process",
+      "title": "把任务变成可核对的交付过程",
+      "steps": [
+        {
+          "heading": "明确任务",
+          "description": "描述目标、范围与交付要求。"
+        },
+        {
+          "heading": "授权资料",
+          "description": "确认资料与工具权限。"
+        },
+        {
+          "heading": "执行验证",
+          "description": "调用工具，核对实际输出。"
+        },
+        {
+          "heading": "交付成果",
+          "description": "提供文件与必要的检查结果。"
+        }
+      ]
+    },
+    {
+      "notes": "这些是能力对应的应用示例，不是已发表研究成果或实际客户案例。",
+      "layout": "bento",
+      "title": "教学与研究中的应用场景",
+      "cards": [
+        {
+          "heading": "研究资料整理",
+          "description": "基于授权网页及文件提取信息、归纳观点，保留核查依据。",
+          "icon": "file",
+          "featured": true
+        },
+        {
+          "heading": "教学材料制作",
+          "description": "将课程内容整理为讲义、演示文稿和结构化说明。",
+          "icon": "layers",
+          "featured": false
+        },
+        {
+          "heading": "实验与代码",
+          "description": "阅读项目、运行测试，记录可复现的执行结果。",
+          "icon": "code",
+          "featured": false
+        }
+      ]
+    },
+    {
+      "notes": "",
+      "layout": "two_column",
+      "title": "授权边界与用户控制",
+      "left": {
+        "heading": "上下文范围",
+        "bullets": [
+          "由用户明确选择资料来源",
+          "本机执行受授权范围约束",
+          "敏感操作需经过相应确认"
+        ]
+      },
+      "right": {
+        "heading": "结果责任",
+        "bullets": [
+          "执行结果需要实际验证",
+          "区分事实、推断与建议",
+          "研究结论由使用者审阅"
+        ]
+      }
+    },
+    {
+      "notes": "本次演示本身采用这一工作流程。",
+      "layout": "comparison",
+      "title": "案例：从演示需求到可编辑文件",
+      "before": {
+        "heading": "输入与约束",
+        "bullets": [
+          "自然语言描述演示主题",
+          "确认受众、风格与格式",
+          "限制素材来源和页数"
+        ]
+      },
+      "after": {
+        "heading": "工具化交付",
+        "bullets": [
+          "生成结构化逐页内容",
+          "实际渲染与版面检查",
+          "输出 PPTX 和 HTML"
+        ]
+      }
+    },
+    {
+      "notes": "",
+      "layout": "two_column",
+      "title": "价值与证据边界",
+      "left": {
+        "heading": "预期价值",
+        "bullets": [
+          "减少重复的上下文传递",
+          "把建议与工具执行连接起来",
+          "支持检查和继续编辑"
+        ]
+      },
+      "right": {
+        "heading": "尚待验证",
+        "bullets": [
+          "未提供量化效率或准确率数据",
+          "未提供独立用户研究结果",
+          "复杂任务仍需人工复核"
+        ]
+      }
+    },
+    {
+      "notes": "本稿未使用外部数据、产品截图或 AI 生成图片。",
+      "layout": "closing",
+      "title": "从一个真实的小任务开始",
+      "items": [
+        "选择明确的教学或研究任务",
+        "设定可访问资料及验收条件",
+        "执行并核查最终成果"
+      ]
+    }
+  ]
+}

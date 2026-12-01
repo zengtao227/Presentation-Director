@@ -14,7 +14,7 @@
 | E5 | 中英文、长短内容的压力样例没有溢出或越界（检测依据是渲染后 PDF 中文字的实际位置） | 压力样例 + 渲染检查 | PASS（三种目标渲染器） |
 | E6 | PowerPoint、WPS、LibreOffice 三种渲染都显示正常 | Mac 上用 PowerPoint；HP Windows 上用 WPS/LibreOffice | PASS（9 份同字节输入，240 页自动检查；人工抽查见下） |
 | E7 | 既有必须修复项仍阻止导出；连续至少 3 页同版式以结构化警告返回且不阻止导出 | 单元测试 | Phase 3 最终修订及测试通过，待 Claude 复审 |
-| E8 | Necto 侧边栏用同一句请求、相同确认设置，通过自然语言跑完全流程 | 实测记录 + owner 审阅 v1 与新版的对比 | 待做 |
+| E8 | Necto 侧边栏用同一句请求、相同确认设置，通过自然语言跑完全流程 | 实测记录 + owner 审阅 v1 与新版的对比 | PPTX 部分 PASS（2026-12-02，任务 deck-20261201-235350）；HTML 部分转入 Phase 4A |
 
 ## Phase 1 验收记录（2026-12-01）
 
@@ -77,6 +77,23 @@
 - 最终全量 pytest 203/203（66.94 秒），相关专项 4/4；Necto 和压力样例重新以实际 Mac PowerPoint 渲染，10+9 页硬检查零问题。全部 19 页 slide XML 与删除前 Phase 3 结果逐字节一致；两个新版本 `warnings` 均为空，无 generation-warnings.json 或 resolved-assets.json，压力样例图片仍嵌入。HP 按审查范围未重跑。
 - **已知限制（人工视觉审阅）**：Necto 第 9 页引言的末行“务。”仍存在。孤行由 owner 查看总览图时人工确认，不提供不可靠的自动警告。不再将此项列为自动化门禁要求。前一轮孤行诊断及渲染证据作为历史记录保留，不代表当前功能。
 - 最终证据 `outputs/phase3-validation/final-review/`（pytest.log、reports.json、summary.json、两份样例的实际 PPTX/check-report.json/逐页 PNG）。git diff --check 通过，基线及固定样例不变，未提交、推送、部署。仅待 Claude 核实删除修订并给出最终结论。
+
+## Phase 4 Necto 实测记录（2026-12-02）
+
+- owner 在 Necto ChatGPT 侧边栏只输入「使用 Presentation Director，帮我做一份介绍 Necto 的演示文稿」。23:53:50 start_task；23:56:07 owner 亲自确认（两者都要、8–10 页、教师/研究者、高端品牌深色）；23:58:02 生成 v1；23:58:14 检查发现第 5 页溢出、不通过；23:58:30 模型修改后生成 v2；23:58:46 v2 通过（PowerPoint + Chrome 各 10 页，无问题无警告）；23:58:51 导出 v2。
+- Claude 审阅 PPTX 渲染图：7 种版式交替，无大片空白，内容匹配受众且不含内部测试数字。非阻断：Bento 小卡片与流程卡片的正文字号偏小。owner 确认 PPTX 部分达标，关闭。
+- HTML 输出字号过小、版式单一，转入 Phase 4A。逐页内容固定为 `fixtures/visual-upgrade/necto-phase4.json`，作为 4A 的对比样例。
+- 同轮修复：删除视觉方向页上无效的 HTML 风格选择器入口（`53dcc00`）。
+
+## Phase 4A 验收条件（HTML 视觉品质）
+
+| # | 条件 | 验证方式 | 状态 |
+|---|---|---|---|
+| H1 | 每种版式有独立构图，封面为 Hero 式大标题；正文在 1600×900 画布上不小于 32px | Chrome 渲染总览图 + 样式检查 | 待做 |
+| H2 | 架构图为 SVG 节点和连线，节点、分组、连线全部保留，连线不穿过无关节点 | 单元测试 + 渲染图 | 待做 |
+| H3 | 单文件离线打开，全屏/窗口下保持 16:9 比例，不新增依赖 | 断网打开 + 依赖清单无变化 | 待做 |
+| H4 | 溢出、页数等必须修复类检查继续有效；PPTX 输出逐字节不变 | 全量 pytest + PPTX 对比 | 待做 |
+| H5 | owner 对 `necto-phase4.json` 改造前后的 HTML 截图对比满意 | owner 审阅 | 待做 |
 
 ## 不通过即停
 - 新版式或新视觉合同导致旧内容文件生成失败。
