@@ -1,6 +1,13 @@
 # Handoff
 
-## 2026-12-02 — Phase 4 PPTX 已验收，进入 Phase 4A（当前续做入口）
+## 2026-12-02 — Phase 4A HTML 视觉品质已验收，下一步 Phase 5（当前续做入口）
+
+- HTML 改为独立网页构图（14 种版式，正文 ≥32px，架构图为内联 SVG），单文件离线、16:9 等比缩放；PPTX 逐字节不变。溢出检查现在同时比较最近所属容器（卡片、步骤、栏、SVG 节点框），不再只看幻灯片外边界。
+- Claude 初审 REQUEST CHANGES（检查漏报等 4 项），最小修复后复审 APPROVE；owner 确认视觉对比通过。证据在 `outputs/phase4a-validation/review-fix*`（本地，未入库）。
+- 未验证：Safari/Firefox 下的缩放（依赖 CSS `zoom` + `calc(100vw / 1600px)`，只在 Chrome 实测）。
+- 下一步 Phase 5 安装与交付，范围见设计方案 Phase 5 节。
+
+## 2026-12-02 — Phase 4 PPTX 已验收，进入 Phase 4A
 
 - Necto 侧边栏全流程实测通过（检查不通过→模型自行修改→重新生成→通过→导出的闭环首次在真实使用中跑通），PPTX 部分关闭。HTML 不达标，owner 决定先做 Phase 4A（HTML 视觉品质，架构图改为 SVG 节点连线），再只重跑 HTML 验收，然后 Phase 5 安装包。范围与验收见设计方案 Phase 4A 节和 eval 的 H1–H5。
 - 本机安装已同步到最新代码（Phase 1–3 + 删除风格选择器）。

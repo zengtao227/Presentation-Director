@@ -285,3 +285,160 @@ def test_reverse_architecture_edges_are_rejected(index):
     slide["edges"].append({"source": first["target"], "target": first["source"]})
     with pytest.raises(ValidationError, match=r"反向重复连线.*请合并成一条"):
         DeckSpec.model_validate(data)
+
+
+def _assert_svg_architecture(slide, index):
+    import xml.etree.ElementTree as ET
+    from types import SimpleNamespace
+
+    from engine.html_deck import _architecture_svg
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    root = ET.fromstring(_architecture_svg(slide, index))
+    nodes = {g.attrib["data-node"]: g for g in root.findall("s:g[@data-node]", ns)}
+    assert set(nodes) == {n.id for n in slide.nodes}
+    boxes = {}
+    for node in slide.nodes:
+        group = nodes[node.id]
+        assert group.attrib["data-group"] == (node.group or "")
+        assert node.label in "".join(group.itertext())
+        rect = group.find("s:rect", ns)
+        assert rect is not None and float(rect.attrib["rx"]) > 0
+        boxes[node.id] = SimpleNamespace(
+            **{
+                k: float(rect.attrib[v])
+                for k, v in (("left", "x"), ("top", "y"), ("width", "width"), ("height", "height"))
+            }
+        )
+        if slide.arrangement == "radial" and node.group:
+            assert node.group in "".join(group.itertext())
+    if slide.arrangement == "layered":
+        groups = [g for g in root.findall("s:g[@data-group]", ns) if "data-node" not in g.attrib]
+        assert [g.attrib["data-group"] for g in groups] == list(
+            dict.fromkeys(n.group for n in slide.nodes)
+        )
+        assert all(g.attrib["data-group"] in "".join(g.itertext()) for g in groups)
+    edges = root.findall("s:line[@data-source]", ns)
+    assert len(edges) == len(slide.edges)
+    assert [(e.attrib["data-source"], e.attrib["data-target"]) for e in edges] == [
+        (e.source, e.target) for e in slide.edges
+    ]
+    for edge in edges:
+        a, b = edge.attrib["data-source"], edge.attrib["data-target"]
+        start = (float(edge.attrib["x1"]), float(edge.attrib["y1"]))
+        end = (float(edge.attrib["x2"]), float(edge.attrib["y2"]))
+        assert edge.attrib["marker-end"] == f"url(#pd-arrow-{index})"
+        assert not [
+            k
+            for k, box in boxes.items()
+            if k not in (a, b) and _segment_enters_node(start, end, box)
+        ]
+        if slide.arrangement == "layered":
+            first, second = boxes[a], boxes[b]
+            if first.top != second.top:
+                assert start[1] == pytest.approx(
+                    first.top + (first.height if first.top < second.top else 0), abs=0.002
+                )
+                assert end[1] == pytest.approx(
+                    second.top + (second.height if first.top > second.top else 0), abs=0.002
+                )
+            else:
+                assert start[0] == pytest.approx(
+                    first.left + (first.width if first.left < second.left else 0), abs=0.002
+                )
+                assert end[0] == pytest.approx(
+                    second.left + (second.width if first.left > second.left else 0), abs=0.002
+                )
+    return len(edges)
+
+
+def test_html_layered_svg_preserves_all_connections():
+    from engine.deck_spec import ArchitectureSlide
+
+    nodes = [
+        {"id": f"{g}{i}", "label": f"节点 {g}{i}", "group": f"Layer {g}"}
+        for g in "ab"
+        for i in range(4)
+    ]
+    pairs = [
+        (f"{a}{i}", f"{b}{j}")
+        for a, b in (("a", "b"), ("b", "a"))
+        for i in range(4)
+        for j in range(4)
+    ]
+    pairs += [
+        (f"{g}{i}", f"{g}{j}") for g in "ab" for i in range(4) for j in range(4) if abs(i - j) == 1
+    ]
+    total = 0
+    for index, (a, b) in enumerate(pairs):
+        slide = ArchitectureSlide(
+            layout="architecture",
+            title="Layered",
+            arrangement="layered",
+            nodes=nodes,
+            edges=[{"source": a, "target": b}],
+        )
+        total += _assert_svg_architecture(slide, index + 1)
+    assert total == 44
+    assert (
+        _assert_svg_architecture(ArchitectureSlide.model_validate(pressure()["slides"][4]), 45)
+        == 11
+    )
+
+
+@pytest.mark.parametrize("outer_count", range(1, 7))
+def test_html_radial_svg_preserves_all_connections(outer_count):
+    from engine.deck_spec import ArchitectureSlide
+
+    nodes = [{"id": "hub", "label": "中心", "group": "核心"}] + [
+        {"id": f"n{i}", "label": f"服务 {i}", "group": "服务层"} for i in range(outer_count)
+    ]
+    edges = [
+        {"source": "hub" if i % 2 else f"n{i}", "target": f"n{i}" if i % 2 else "hub"}
+        for i in range(outer_count)
+    ]
+    slide = ArchitectureSlide(
+        layout="architecture",
+        title="Radial",
+        arrangement="radial",
+        center="hub",
+        nodes=nodes,
+        edges=edges,
+    )
+    assert _assert_svg_architecture(slide, 1) == outer_count
+
+
+def test_html_check_reports_text_outside_card(tmp_path):
+    from engine import render_check
+    from engine.html_deck import build_html
+
+    browser = render_check.find_browser()
+    if browser is None:
+        pytest.skip("no Chrome or Edge installed")
+    description = (
+        "让模型在授权范围内读取页面并执行操作，结果写回工作区，全程可审计可撤销的安全通道"[:40]
+    )
+    slides = [
+        {
+            "layout": "bento",
+            "title": "浏览器侧边栏连接本机服务",
+            "cards": [
+                {
+                    "heading": "本机执行与授权边界",
+                    "description": text,
+                    "icon": "code",
+                    "featured": i == 0,
+                }
+                for i in range(6)
+            ],
+        }
+        for text in ("在授权范围内执行。", description)
+    ]
+    spec = DeckSpec.model_validate(
+        {"spec_version": "1", "title": "Card overflow", "slides": slides}
+    )
+    html = build_html(spec, "corporate-clean", tmp_path / "deck.html")
+    report = render_check.check_html(html, "v1", 2, tmp_path / "profile")
+    assert report.pages == 2
+    assert not report.passed, report.issues
+    assert report.issues and all("第 2 页" in issue for issue in report.issues), report.issues

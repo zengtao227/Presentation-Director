@@ -89,11 +89,51 @@
 
 | # | 条件 | 验证方式 | 状态 |
 |---|---|---|---|
-| H1 | 每种版式有独立构图，封面为 Hero 式大标题；正文在 1600×900 画布上不小于 32px | Chrome 渲染总览图 + 样式检查 | 待做 |
-| H2 | 架构图为 SVG 节点和连线，节点、分组、连线全部保留，连线不穿过无关节点 | 单元测试 + 渲染图 | 待做 |
-| H3 | 单文件离线打开，全屏/窗口下保持 16:9 比例，不新增依赖 | 断网打开 + 依赖清单无变化 | 待做 |
-| H4 | 溢出、页数等必须修复类检查继续有效；PPTX 输出逐字节不变 | 全量 pytest + PPTX 对比 | 待做 |
-| H5 | owner 对 `necto-phase4.json` 改造前后的 HTML 截图对比满意 | owner 审阅 | 待做 |
+| H1 | 每种版式有独立构图，封面为 Hero 式大标题；正文在 1600×900 画布上不小于 32px | Chrome 渲染总览图 + 样式检查 | PASS（2026-12-02 Claude 审查；修复后复审确认流程页无多余箭头） |
+| H2 | 架构图为 SVG 节点和连线，节点、分组、连线全部保留，连线不穿过无关节点 | 单元测试 + 渲染图 | PASS（初审：标签可被静默裁切；修复后复审 APPROVE） |
+| H3 | 单文件离线打开，全屏/窗口下保持 16:9 比例，不新增依赖 | 断网打开 + 依赖清单无变化 | PASS（仅 Chrome 实测） |
+| H4 | 溢出、页数等必须修复类检查继续有效；PPTX 输出逐字节不变 | 全量 pytest + PPTX 对比 | PASS（初审 FAIL：溢出检查漏报；修复后复审 APPROVE：漏报 0，pytest 211/211，PPTX 逐字节一致） |
+| H5 | owner 对 `necto-phase4.json` 改造前后的 HTML 截图对比满意 | owner 审阅 | PASS（2026-12-02 owner 审阅两种 Necto 改造前后对比图后确认通过；Phase 4A 关闭） |
+
+### Phase 4A 独立审查记录（2026-12-02，Claude，基线 `342285f`，未提交工作树）
+
+结论：**REQUEST CHANGES**。构图、SVG、比例、PPTX 不变均达标；阻断项是新版式让文字溢出卡片、压到页脚，而 HTML 检查只比较幻灯片外边界，结果仍报通过。
+
+核实到的事实：
+- 改动范围只有 `engine/html_deck.py`、`tests/test_engine_phase2.py`；生成器、schema、依赖清单没有改动。两种风格的 PPTX sha256 与改造前一致（`4a2ce0ff…`、`125b0824…`）。`tests/test_engine_phase2.py` 本机重跑通过。
+- H1：14 种版式各有独立结构（Hero 封面、编号列表、开放双栏、有方向的对比、Bento 大小卡、编号流程、大数字指标、SVG 架构图等）。正文最小 32px；低于 32px 的只有页脚 18px、封面脚注 26px、中心辐射图节点上的分组小标签 24px，这些都不是正文。观察：标题换成 2–3 行时架构图整体缩小到 0.83–0.93 倍，节点文字实际约 26–30px。
+- H2：7 个 SVG 单元测试覆盖全部节点、分组、连线、方向和“不穿过无关节点”。
+- H3：`browser-playback.json` 记录 5 种窗口尺寸 + 全屏、翻页、主题切换、演讲者预览，外部请求 0、页面错误 0。缩放依赖 CSS `zoom` + `calc(100vw / 1600px)`，只在 Chrome 实测过，Safari/Firefox 未验证（观察）。
+
+阻断问题（证据在 scratchpad 的 `stress.py`、`realistic.py` 和截图）：
+1. **检查漏报**：`CHECK_JS` 只判断元素是否超出幻灯片外边界。用真实长度内容（6 张 Bento 卡片，标题 9 字、描述 40 字，标题一行）测试，文字溢出卡片 23px、压到页脚、图标被挤出卡片，内置检查结果是 `[]`。改造前的引擎渲染同样内容没有问题。在 schema 允许的上限内，还有 Bento 3 卡、引用页、英文 6 条列表、6 步流程同样漏报。
+2. **已交付的验收样例里有重叠**：`final/legacy-en` 第 3 页右栏最后一条与页脚分隔线重叠（栏底 854 > 内容区底 820），检查仍报通过。
+3. **5–6 步流程最后一步多一个指向空处的“←”**：`.pd-flow.pd-many .pd-step:nth-child(n+4)::after` 也命中了最后一步。`final/pressure-*` 第 3 页的「06 交付」下方可以看到。
+4. **架构图标签被静默裁切**：`foreignObject` 默认裁掉超出部分。达到 schema 上限时（中心辐射图节点名 28 字 + 分组名 28 字；3 层图层名 28 字），文字被切掉，检查看不到。
+
+最小修复方案（已在副本中验证）：
+- `CHECK_JS`：每个元素除了和幻灯片外边界比较，还要和最近的容器（`.pd-stage,.pd-tile,.pd-step,.pd-stat,.pd-column,.pd-before,.pd-after,foreignObject`）比较上、下、右三边。
+- `_architecture_svg`：层名文字包一层 `<span>`，这样检查才能测到它。
+- 流程箭头选择器改为 `:nth-child(n+4):not(:last-child)::after`。
+- 双栏：任一栏有 4 条以上要点时，统一收紧标题和间距，正文仍保持 32px。副本中试用的是 `:has(li:nth-child(4))` 加标题 38px、间距 20/16px，作用在单栏上；正式修改时应改为作用于整个 `.pd-two`，让两栏标题字号一致。
+- 副本验证结果：6 份验收 deck 全部通过新检查（legacy-en 用双栏修复后才通过）；极限样例中原本漏报的 7 页全部被检查到；真实长度 6 卡 Bento 会被检查拦下，转入“模型修改内容后重新生成”的既有流程。
+
+修复后的复核：
+- 用修复后的引擎重跑 `outputs/phase4a-validation/render.py`，6 份 deck 全部通过。
+- 6 步流程页确认没有多余箭头。
+- 重跑全量 pytest。
+- 补 1 条单元测试，断言检查会报告超出卡片的文字。
+- 然后交 owner 做 H5。
+
+### Phase 4A 审查修复复核（待 Claude 最终复审）
+
+- 仅实施上列四项：CHECK_JS 保留幻灯片边界判断，新增最近内容容器上/下/右边界判断；层名文字包 span；末步骤箭头选择器排除最后一项；`.pd-two:has(li:nth-child(4))` 统一两栏标题 38px、正文 32px 和紧凑间距。PPTX、schema、pakco runtime、依赖和固定样例均未修改。
+- 新增 1 条实际 Chrome 回归测试，六卡 Bento 正常短文页不报错，40 字描述的溢出页必须报错。修复前 RED（passed=true、issues=[]），修复后 GREEN。原审查 realistic.py 和 stress.py 原样复跑；真实六卡溢出被拦截，审查记录中的 7 个极限内容漏报全部报出（zh 8/13/14/16，en 2/7/9）。这不是新增自动排版或任意遮挡检测。
+- 原 render.py 重跑六份 deck 52/52 页全部通过新检查，覆盖 14 种版式；全量 pytest 211/211（98.47 秒），Ruff 范围检查与 git diff --check 通过。两种 Necto PPTX 与基线固定测试时钟文件 cmp 逐字节一致。
+- 实际 Chrome 播放检查压力样例第 3 页两种风格的六步流程：前五步方向依次 →、→、↓、←、←，第六步 ::after 为 none。legacy-en 第 3 页末条文字底边由 830.06px 降至 786.59px（内容区底 820px，页脚顶 832.20px），两栏标题均 38px、正文均 32px。
+- H1/H2/H4 修复复核证据已完成，待 Claude 最终结论；H3 保留此前 Chrome 专项通过证据（本轮没有修改缩放/播放代码，未重跑 Safari/Firefox）；H5 待修复后 owner 正式确认。历史 FAIL 审查记录保留，不提前宣布关闭。
+- 最终证据：`outputs/phase4a-validation/review-fix/` 六份样例及 reports.json；`outputs/phase4a-validation/review-fix-evidence/` 的 red-test.log、green-test.log、pytest.log、realistic.log、stress/report.json、regression-report.json、summary.json、两种 Necto 新对比图及流程/双栏截图。未提交、推送、安装。
+- **Claude 复审（2026-12-02）：APPROVE。** 只复审上述四项修复。CHECK_JS、层名 span、箭头选择器三项与审查时在副本中验证过的补丁逻辑等价；双栏规则作用于 `.pd-two`，两栏标题一致，正文仍为 32px。本机独立复跑结果：`test_engine_phase2.py` 全部通过；realistic.py 只拦截六卡 40 字描述页，其余 7 页没有误报；stress.py 漏报为 0；`review-fix/reports.json` 六份全部通过且 issues 为空；两种 Necto PPTX `cmp` 一致；流程页和 legacy-en 第 3 页截图确认没有多余箭头，也没有压到页脚。据此 H1、H2、H4 改为 PASS，H3 维持“仅 Chrome 实测”，H5 待 owner。
 
 ## 不通过即停
 - 新版式或新视觉合同导致旧内容文件生成失败。
