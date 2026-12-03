@@ -6,6 +6,7 @@
 - 发布物＝已实机验收的两份 ZIP，不重建：macOS arm64 `29f45c7b…`（necto 账户双击安装/卸载验收那份）、Windows x64 `9b3ca59c…`（HP 验收那份）。Windows 包内 `engine/render_check.py` 早于 R2 诊断修改，R2 只走 Mac 分支，Windows 行为相同。Mac 包内 uv Python 运行时残留构建前缀 `/Users/zengtao/.local/share/uv/...`（`_sysconfigdata`、`libpython`），只暴露账户名，未改以免破坏已验收产物。
 - 只有 Apple Silicon Mac 和 Windows x64 两个包，没有 Intel Mac 版。
 - 已发布：GitHub Release `installer-v0.1.1`（公开下载两包 SHA-256 复核一致）。nectohq.com 中英文 PD 页加 Mac/Windows 下载按钮、中文 Windows 说明页换 0.1.1 链接与校验值；frank stage `pd-installer-0.1.1-20261203T131315Z`，回滚 stage `system-control-copy-20261201T124156Z`，公网 7/7 PASS，Chrome 截图渲染正常。中文页仍标“测试版”，未改。
+- 12-03 owner 要求：不用“测试版”字样、不让用户去 GitHub 下载。两包改为官网自托管 `https://nectohq.com/products/presentation-director/PresentationDirector-{macOS-arm64,win-x64}-0.1.1.zip`（Caddy 的 `/download/` 只放行固定 Necto 文件，首次放那里 404 已自动回滚）；中文 Windows 说明页移到 `/cn/products/presentation-director/windows/`，旧 `windows-test/` 跳转。frank stage `pd-products-dl-0.1.1-20261203T142721Z`，回滚 `pd-installer-0.1.1-20261203T131315Z`；公网完整下载 SHA-256 一致，各页 PASS。GitHub Release 保留但官网不再链接。
 - 下一步：试用者从官网下载走一遍（W8）。
 
 ## 2026-12-02 — Phase 5 安装包实施与隔离回归已完成，实机验收待继续（历史交接）
