@@ -155,7 +155,7 @@ def _osascript(script: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _mac_app_to_pdf(app: str, pptx: Path, pdf: Path) -> None:
+def _mac_app_to_pdf(app: str, pptx: Path, pdf: Path) -> str | None:
     work = MAC_CONTAINERS[app] / "PresentationDirector" / uuid.uuid4().hex
     work.mkdir(parents=True, exist_ok=True)
     try:
@@ -184,11 +184,16 @@ with timeout of 240 seconds
     if not wasRunning then quit
   end tell
 end timeout"""
-        _osascript(script)
+        result = _osascript(script)
         if out.is_file():
             shutil.copyfile(out, pdf)
+        elif result.returncode:
+            issue = f"osascript 退出码 {result.returncode}"
+            stderr = result.stderr.strip()
+            return f"{issue}：{stderr}" if stderr else issue
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    return None
 
 
 def _windows_com_to_pdf(progid: str, pptx: Path, pdf: Path, bits: int = 64) -> None:
@@ -237,11 +242,11 @@ def _libreoffice_to_pdf(soffice: Path, pptx: Path, pdf: Path, profile_dir: Path)
             shutil.copyfile(produced, pdf)
 
 
-def pptx_to_pdf(kind: str, pptx: Path, pdf: Path, profile_dir: Path) -> None:
+def pptx_to_pdf(kind: str, pptx: Path, pdf: Path, profile_dir: Path) -> str | None:
     if kind == "powerpoint-mac":
-        _mac_app_to_pdf("powerpoint", pptx, pdf)
+        return _mac_app_to_pdf("powerpoint", pptx, pdf)
     elif kind == "keynote":
-        _mac_app_to_pdf("keynote", pptx, pdf)
+        return _mac_app_to_pdf("keynote", pptx, pdf)
     elif kind in {"powerpoint-win", "wps"}:
         registration = _windows_renderer_registration(kind)
         if registration is not None:
@@ -251,6 +256,7 @@ def pptx_to_pdf(kind: str, pptx: Path, pdf: Path, profile_dir: Path) -> None:
         soffice = find_soffice()
         if soffice:
             _libreoffice_to_pdf(soffice, pptx, pdf, profile_dir)
+    return None
 
 
 def pdf_to_images(pdf_path: Path, slides_dir: Path, scale: float = 1.5) -> list[Path]:
@@ -414,7 +420,9 @@ def check(pptx: Path, version: str, expected_pages: int, profile_dir: Path) -> C
         kind, name = renderer
         with tempfile.TemporaryDirectory() as tmp:
             pdf = Path(tmp) / "deck.pdf"
-            pptx_to_pdf(kind, pptx, pdf, profile_dir)
+            render_issue = pptx_to_pdf(kind, pptx, pdf, profile_dir)
+            if render_issue:
+                issues.append(f"{name} 导出 PDF 失败（{render_issue}）")
             images = pdf_to_images(pdf, out_dir / "slides")
             if pdf.is_file():
                 issues.extend(rendered_text_issues(pptx, pdf))

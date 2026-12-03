@@ -45,24 +45,13 @@ fetch "https://nodejs.org/dist/v$NODE_VER/node-v$NODE_VER-win-x64.zip" "node-v$N
 mkdir -p "$FILES/node"
 unzip -q -j "$CACHE/node-v$NODE_VER-win-x64.zip" "node-v$NODE_VER-win-x64/node.exe" "node-v$NODE_VER-win-x64/LICENSE" -d "$FILES/node"
 
-echo "== Engine"
-mkdir -p "$FILES/engine/generator" "$FILES/engine/samples" "$FILES/engine/host-skill"
-cp "$ROOT"/engine/*.py "$FILES/engine/"
-cp "$ROOT"/engine/samples/*.json "$FILES/engine/samples/"
-cp "$ROOT/engine/host-skill/SKILL.md" "$FILES/engine/host-skill/"
-cp "$ROOT"/engine/generator/{generate.mjs,package.json,package-lock.json} "$FILES/engine/generator/"
-(cd "$FILES/engine/generator" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent)
-
-echo "== Director pages"
-mkdir -p "$FILES/skills/deck-builder/scripts" "$FILES/skills/html-deck/pakco-html"
-cp "$ROOT/skills/deck-builder/scripts/presentation_director.py" "$FILES/skills/deck-builder/scripts/"
-cp -R "$ROOT/skills/html-deck/pakco-html/"{assets,templates,LICENSE} "$FILES/skills/html-deck/pakco-html/"
+echo "== Engine and required assets"
+bash "$ROOT/packaging/stage-engine.sh" "$FILES"
 
 echo "== Notices and installer"
-cp "$ROOT/LICENSE" "$FILES/LICENSE.txt"
 python3 "$HERE/collect_notices.py" "$FILES" "$FILES/THIRD_PARTY_NOTICES.txt"
-cp "$HERE/uninstall.ps1" "$FILES/"
-cp "$HERE/install.ps1" "$HERE/Setup.cmd" "$HERE/Uninstall.cmd" "$STAGE/"
+cp "$HERE/uninstall.ps1" "$HERE/Uninstall.cmd" "$FILES/"
+cp "$HERE/install.ps1" "$HERE/Setup.cmd" "$HERE/Uninstall.cmd" "$HERE/README.txt" "$STAGE/"
 find "$STAGE" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$STAGE" -name '.DS_Store' -delete
 

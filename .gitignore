@@ -15,3 +15,7 @@ __pycache__/
 # Windows package build outputs
 packaging/windows/.cache/
 packaging/windows/out/
+
+# macOS package build outputs
+packaging/macos/.cache/
+packaging/macos/out/

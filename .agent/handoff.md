@@ -1,6 +1,25 @@
 # Handoff
 
-## 2026-12-02 — Phase 4A HTML 视觉品质已验收，下一步 Phase 5（当前续做入口）
+## 2026-12-03 — Phase 5 验收关闭，0.1.1 安装包发布并接入官网（当前续做入口）
+
+- P1–P10 全部关闭（见 eval P 表）。P1：necto 新账户首次因 PowerPoint 从未启动报 -9074；owner 判定真实用户必然已装并用过 PowerPoint，不属于产品前提，README 不加说明。P4：owner 记得卸载后演示文件仍在；代码核实 `Uninstall.command` 只删除 `~/Library/Application Support/PresentationDirector` 与 PD 注册，不碰 `Documents/Presentation Director`，判 PASS，不再让 owner 去核对。P2 Necto 侧栏 GUI 按 owner 决定不做。
+- 发布物＝已实机验收的两份 ZIP，不重建：macOS arm64 `29f45c7b…`（necto 账户双击安装/卸载验收那份）、Windows x64 `9b3ca59c…`（HP 验收那份）。Windows 包内 `engine/render_check.py` 早于 R2 诊断修改，R2 只走 Mac 分支，Windows 行为相同。Mac 包内 uv Python 运行时残留构建前缀 `/Users/zengtao/.local/share/uv/...`（`_sysconfigdata`、`libpython`），只暴露账户名，未改以免破坏已验收产物。
+- 只有 Apple Silicon Mac 和 Windows x64 两个包，没有 Intel Mac 版。
+- 下一步：试用者从官网下载走一遍（W8）。
+
+## 2026-12-02 — Phase 5 安装包实施与隔离回归已完成，实机验收待继续（历史交接）
+
+- 基线 main `053e45c`，owner 批准简化方案：覆盖复制后自检，失败提示旧 ZIP 恢复；保留 `.selftest`；Claude/Codex 只处理同名条目，Necto 复用现有私有配置、worker 和 lifecycle lock。P1 要求无 uv/Python 的独立 Mac 账户及真实下载隔离；P8 必须升级后实际 Necto 侧栏生成 both。
+- 两平台 ZIP 构建成功，实际 pakco 各 39 文件，保留全部 36 主题及许可；Mac 修复项目 venv 被 uv 误选、rsync 同时间戳漏更新两项实际问题。Windows WPS 检测复用引擎。最终 Mac ZIP 解压副本实际 PowerPoint/Chrome 各 6 页通过，真实 stdio 发现 7 工具。全量 pytest 216/216（130.68s），新增 5 项隔离回归，语法/Ruff/diff check 通过。未改引擎、schema 或锁定依赖。
+- 证据 `outputs/phase5-validation/summary.json`、`archives.json`、`pytest.log`、`final-package-selftest.json`、`package-mcp-smoke.json` 等，P1–P10 真实状态见 eval。ZIP 在 `packaging/{macos,windows}/out/`，旧 Windows ZIP 另存 `outputs/phase5-validation/previous/`。当前只构建本地候选，不提交、不推送、不发布。
+- Owner 已授权现用 PD 程序覆盖升级；实际复制及自检 6+6 页 PASS（跳过宿主注册），安装态 HTML 与新版源码一致，升级前后 112 个原有 Decks 文件及 4 个配置路径指纹一致。真实 Necto 侧栏发现七工具，任务 `deck-20261202-164542` 经 owner 亲自确认 both，v1 PowerPoint/Chrome 各 10/10 页通过、零问题/警告，实际导出与检查版本一致；HTML 包含 Phase 4A 构图、5 节点/4 连线 SVG、容器溢出检查。证据 `outputs/phase5-validation/live-upgrade/p8-necto-e2e.json`，任务文件在用户 Decks 目录。两份演示及总览已打开，MCP 会话已关闭。旧 Decks 与 Necto 配置复核不变；P8 后 `.claude.json` 出现字节变化，已由 Claude 核实为 Claude Code 自身写入的使用计数/会话统计（无 presentation-director 条目，与 PD 无关），详见 eval。
+- HP 已恢复连接，按 InfraOps runbook 在真实 Windows 11 的隔离进程环境中实际完成新版安装→卸载、旧 ZIP→新 ZIP 升级→卸载，均 exit 0，测试演示及其他测试注册保留。旧包 LibreOffice/Edge、新包 WPS/Edge 6+6 页通过，新包 LibreOffice 分支亦 6+6 通过。P3/P6 实测通过（Windows PowerPoint 未实机，只有回归覆盖）。实际 Necto 安装/注册未改。非 GUI 双击测试；P2 真实注册仍待。
+- HP 正常业务任务 `deck-20261202-170427`：owner 在 HP 自己的 Chrome 最终确认页亲自确认，实际 confirmed=true/ready=true、guard errors 空。安装态 CLI v1 生成 both，WPS/Edge 各 8/8 页、零问题/警告，正式导出与检查版本逐字节一致。新版 HTML 版式、SVG 5 节点/4 连线及容器溢出检查已核实。HP Session 3 已用正常 Chrome 发起打开 HTML，WPS 实际成品窗口标题已验证。证据 `outputs/phase5-validation/hp/p8-artifacts/` 及 `hp-wps-open.log`。P8 两平台业务闭环 PASS（HP 为 CLI，不宣称真实 Necto 注册）。Owner 已明确回复「验收通过」，HP PPTX/HTML 最终视觉验收 PASS；第三个隔离产品通过实际 uninstall.ps1 卸载 exit0，40 个 Decks 文件哈希不变，测试注册清除、其他注册及 Chrome profile 保留，实际 Necto app 仍在。证据 `outputs/phase5-validation/hp/p8-final-cleanup.json`。测试脚本继承隔离 LOCALAPPDATA 引起 Chrome 新 profile 登录引导，owner 已登录；已用正常 Chrome 环境打开，不动账号/profile。初版内容 schema 拒绝、诊断编码及默认关联问题均已最小修正，未改产品代码。临时确认/打开任务均清理。
+- owner 操作步骤已写入 `/Users/Shared/给你的下一步.txt`（necto 账户 Chrome 从本机 `http://127.0.0.1:8765/` 下载，带真实下载隔离；截图放 `/Users/Shared/PD验收截图`；P10 用同一服务的 `p10-safari.html` 由 owner 手动看 Safari，绕开 Apple Events 授权）。下载服务由 zengtao 账户的 Claude 会话后台运行，验收后关闭。
+- 2026-12-03 necto 账户实测：P1 FAIL（PowerPoint 出图 0 页；Setup.command 失败提示自身崩溃），P2/P4 部分 PASS，P5 已观察；PD 已从 necto 卸载。修复说明 `outputs/phase5-validation/mac-clean-account/codex-fix-brief.md`（R1–R3），证据同目录 `necto-lifecycle-result.txt`。
+- 剩余：Mac 干净 necto 账户实际下载隔离、首次打开、双击安装与卸载（P1/P4/P5）；真实新装宿主注册（P2）；Safari 27.2 缩放/全屏（P10，之前 Apple Events JS 未授权，只记录、不修）。HP 第三个隔离产品清理已完成，测试演示和账号环境已保留；未经 owner 进一步授权不得动现用 Necto 安装/配置、卸载现用 PD 或删除用户文件。最终交 Claude 审查；无提交/推送/发版。
+
+## 2026-12-02 — Phase 4A HTML 视觉品质已验收，下一步 Phase 5（历史交接）
 
 - HTML 改为独立网页构图（14 种版式，正文 ≥32px，架构图为内联 SVG），单文件离线、16:9 等比缩放；PPTX 逐字节不变。溢出检查现在同时比较最近所属容器（卡片、步骤、栏、SVG 节点框），不再只看幻灯片外边界。
 - Claude 初审 REQUEST CHANGES（检查漏报等 4 项），最小修复后复审 APPROVE；owner 确认视觉对比通过。证据在 `outputs/phase4a-validation/review-fix*`（本地，未入库）。

@@ -36,7 +36,7 @@ try {
     if (-not (Test-Path $Src)) { throw "找不到安装文件夹 $Src。请先把整个压缩包解压，再双击 Setup.cmd。" }
     # A running connector keeps python.exe open; stop only our own copy before replacing files.
     Get-Process python, node -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($Dest, [StringComparison]::OrdinalIgnoreCase) } |
+        Where-Object { $_.Path -and $_.Path.StartsWith(($Dest + '\'), [StringComparison]::OrdinalIgnoreCase) } |
         Stop-Process -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
     & robocopy $Src $Dest /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -45,18 +45,14 @@ try {
     $Node = Join-Path $Dest 'node\node.exe'
 
     Say '[2/4] 检查用来逐页预览检查的软件…'
-    # PowerPoint or WPS already on the computer does the page renders; LibreOffice is only a fallback.
-    # WPS also registers "PowerPoint.Application", so PowerPoint counts only if POWERPNT.EXE answers it.
+    # Use the engine's existing COM registration rules, including 32-bit WPS aliases.
     $officeApp = $null
-    $pptClsid = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\PowerPoint.Application\CLSID' -EA SilentlyContinue).'(default)'
-    if ($pptClsid) {
-        foreach ($view in @('CLSID', 'WOW6432Node\CLSID')) {
-            $server = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$view\$pptClsid\LocalServer32" -EA SilentlyContinue).'(default)'
-            if ($server -match 'POWERPNT\.EXE') { $officeApp = 'PowerPoint'; break }
-        }
-    }
-    if (-not $officeApp -and (Test-Path 'Registry::HKEY_CLASSES_ROOT\KWPP.Application')) { $officeApp = 'WPS' }
+    $probe = & $Python -c 'import json; from engine.render_check import find_pptx_renderer; print(json.dumps(find_pptx_renderer()))'
+    if ($LASTEXITCODE -ne 0) { throw '渲染器检测失败' }
+    $renderer = $probe | ConvertFrom-Json
     $soffice = Find-Soffice
+    if ($renderer -and $renderer[0] -ne 'libreoffice') { $officeApp = $renderer[1] }
+    if ($renderer -and $renderer[0] -eq 'libreoffice' -and -not $soffice) { $officeApp = $renderer[1] }
     if ($officeApp) {
         Say "    使用已安装的 $officeApp，无需另装软件"
     } elseif (-not $soffice) {
@@ -158,7 +154,13 @@ try {
         if ($added) {
             Copy-Skill (Join-Path $env:USERPROFILE '.claude\skills')
             $hosts += 'Claude Code'
-        }
+        } else { throw 'Claude Code 注册失败' }
+    }
+
+    if (Test-Path (Join-Path $env:LOCALAPPDATA 'Necto\app')) {
+        & $Node (Join-Path $Dest 'necto-registration.mjs')
+        if ($LASTEXITCODE -ne 0) { throw 'Necto 注册失败' }
+        $hosts += 'Necto'
     }
 
     $workbuddyNote = ''
@@ -179,7 +181,7 @@ try {
     $ErrorActionPreference = 'Stop'
     $jsonStart = $out.IndexOf('{')
     $report = if ($jsonStart -ge 0) { $out.Substring($jsonStart) | ConvertFrom-Json } else { $null }
-    if (-not $report -or -not $report.passed) { throw "自检没有通过：`n$out" }
+    if (-not $report -or -not $report.passed) { throw "自检没有通过。如为升级，请重新运行以前可用的 ZIP。`n$out" }
     Say "    自检通过：$($report.pages) 页，渲染器 $($report.renderer)"
 
     Stop-Transcript | Out-Null

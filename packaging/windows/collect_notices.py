@@ -1,4 +1,4 @@
-"""Collect third-party license texts from the staged Windows payload into one notices file."""
+"""Collect third-party license texts from the staged product payload."""
 
 from __future__ import annotations
 
@@ -24,9 +24,12 @@ def main(files: Path, out: Path) -> None:
         if texts:
             sections.append(f"==== {title} ====\n\n" + "\n\n".join(texts))
 
-    add("Python (embeddable distribution)", license_texts(files / "python"))
+    python = files / "python"
+    mac_lib = python / "lib" / "python3.12"
+    add("Python", license_texts(python) + (license_texts(mac_lib) if mac_lib.is_dir() else []))
     add("Node.js", license_texts(files / "node"))
-    for dist in sorted((files / "python" / "Lib" / "site-packages").glob("*.dist-info")):
+    packages = mac_lib / "site-packages" if mac_lib.is_dir() else python / "Lib" / "site-packages"
+    for dist in sorted(packages.glob("*.dist-info")):
         texts = license_texts(dist)
         lic_dir = dist / "licenses"
         if lic_dir.is_dir():
