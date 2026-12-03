@@ -5,6 +5,7 @@
 - P1–P10 全部关闭（见 eval P 表）。P1：necto 新账户首次因 PowerPoint 从未启动报 -9074；owner 判定真实用户必然已装并用过 PowerPoint，不属于产品前提，README 不加说明。P4：owner 记得卸载后演示文件仍在；代码核实 `Uninstall.command` 只删除 `~/Library/Application Support/PresentationDirector` 与 PD 注册，不碰 `Documents/Presentation Director`，判 PASS，不再让 owner 去核对。P2 Necto 侧栏 GUI 按 owner 决定不做。
 - 发布物＝已实机验收的两份 ZIP，不重建：macOS arm64 `29f45c7b…`（necto 账户双击安装/卸载验收那份）、Windows x64 `9b3ca59c…`（HP 验收那份）。Windows 包内 `engine/render_check.py` 早于 R2 诊断修改，R2 只走 Mac 分支，Windows 行为相同。Mac 包内 uv Python 运行时残留构建前缀 `/Users/zengtao/.local/share/uv/...`（`_sysconfigdata`、`libpython`），只暴露账户名，未改以免破坏已验收产物。
 - 只有 Apple Silicon Mac 和 Windows x64 两个包，没有 Intel Mac 版。
+- 已发布：GitHub Release `installer-v0.1.1`（公开下载两包 SHA-256 复核一致）。nectohq.com 中英文 PD 页加 Mac/Windows 下载按钮、中文 Windows 说明页换 0.1.1 链接与校验值；frank stage `pd-installer-0.1.1-20261203T131315Z`，回滚 stage `system-control-copy-20261201T124156Z`，公网 7/7 PASS，Chrome 截图渲染正常。中文页仍标“测试版”，未改。
 - 下一步：试用者从官网下载走一遍（W8）。
 
 ## 2026-12-02 — Phase 5 安装包实施与隔离回归已完成，实机验收待继续（历史交接）
