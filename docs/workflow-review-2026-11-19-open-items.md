@@ -125,7 +125,7 @@ Codex 的第一步建议（NECTO 只做资料交接，制稿仍走现有 Directo
 
 ## 七、多页 PPTX 实机验收（2026-11-19，任务 `necto-trial-1`）
 
-执行方：第 1 步资料交接、第 2 步制稿都在 NECTO 侧边栏完成。工作目录 `~/Doc/deck-trials`，执行记录在 `Decks/necto-trial-1/.build/v1/acceptance-audit.md`。
+执行方：第 1 步资料交接、第 2 步制稿都在 NECTO 侧边栏完成。工作目录 `~/Doc/deck-trials`（历史执行路径，目录现已归档），执行记录在 `Decks/necto-trial-1/.build/v1/acceptance-audit.md`。
 
 **通过（Claude 读回成品核对）**
 
